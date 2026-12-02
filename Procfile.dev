@@ -1,0 +1,5 @@
+# Development processes used by ./bin/dev.
+# -b 0.0.0.0: reachable from the host/Distrobox.
+# --watch=always: keep watching without an interactive stdin.
+web: cargo loco start -b 0.0.0.0
+css: ./bin/tailwindcss -i ./assets/tailwind/input.css -o ./assets/static/css/output.css --watch=always
