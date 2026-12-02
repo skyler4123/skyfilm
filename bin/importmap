@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Pin browser-ready ES modules into assets/static/vendor.
+
+This is the skyfilm equivalent of Rails' `bin/importmap`, without Ruby or
+Node.js. It asks the same JSPM generator that importmap-rails uses for a
+browser ESM map, downloads the files, and records them in
+`config/importmap.lock.json` and `assets/views/layouts/_importmap.html`.
+
+The app only needs the committed files at runtime; the JSPM service is used
+by `pin` (and by `install` when restoring files) only.
+
+Usage:
+    ./bin/importmap pin dayjs@1.11.23
+    ./bin/importmap pin dayjs@1.11.23/plugin/utc
+    ./bin/importmap unpin dayjs
+    ./bin/importmap install
+    ./bin/importmap check
+    ./bin/importmap list
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+VENDOR_DIR = ROOT / "assets" / "static" / "vendor"
+IMPORTMAP_FILE = ROOT / "assets" / "views" / "layouts" / "_importmap.html"
+LOCK_FILE = ROOT / "config" / "importmap.lock.json"
+
+CONTROLLERS_KEY = "controllers/"
+CONTROLLERS_URL = "/static/javascript/controllers/"
+JSPM_ENDPOINT = "https://api.jspm.io/generate"
+USER_AGENT = "skyfilm-importmap/1.0"
+
+SOURCE_MAP_RE = re.compile(r"^//# sourceMappingURL=.*(?:\r?\n)?$", re.MULTILINE)
+VERSION_RES = (
+    re.compile(r"npm:(?P<package>@[^/]+/[^@/]+|[^@/]+)@(?P<version>[^/]+)/"),
+    re.compile(r"/npm/(?P<package>@[^/]+/[^@/]+|[^@/]+)@(?P<version>[^/]+)/"),
+)
+
+
+class ImportmapError(RuntimeError):
+    """A user-facing error."""
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_json(path: Path, default: dict) -> dict:
+    if not path.exists():
+        return default
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ImportmapError(f"{relative(path)} is not valid JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise ImportmapError(f"{relative(path)} must contain a JSON object")
+    return data
+
+
+def write_bytes_atomic(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f"{path.name}.tmp")
+    temporary.write_bytes(data)
+    os.replace(temporary, path)
+
+
+def write_json(path: Path, data: dict) -> None:
+    text = json.dumps(data, indent=2, sort_keys=True) + "\n"
+    write_bytes_atomic(path, text.encode("utf-8"))
+
+
+def relative(path: Path) -> str:
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def load_importmap() -> dict:
+    data = read_json(IMPORTMAP_FILE, {"imports": {}})
+    imports = data.setdefault("imports", {})
+    if not isinstance(imports, dict):
+        raise ImportmapError(f"{relative(IMPORTMAP_FILE)} has a non-object `imports` value")
+    return data
+
+
+def load_lock() -> dict:
+    data = read_json(LOCK_FILE, {"pins": {}})
+    pins = data.setdefault("pins", {})
+    if not isinstance(pins, dict):
+        raise ImportmapError(f"{relative(LOCK_FILE)} has a non-object `pins` value")
+    return data
+
+
+def vendor_filename(key: str) -> str:
+    if key.endswith("/") or any(part in ("", ".", "..") for part in key.split("/")):
+        raise ImportmapError(f"unsafe package key `{key}`")
+    return f"{key.replace('/', '--')}.js"
+
+
+def vendor_url(filename: str) -> str:
+    return f"/static/vendor/{filename}"
+
+
+def version_from_source(source: str) -> str:
+    for pattern in VERSION_RES:
+        match = pattern.search(source)
+        if match:
+            return match.group("version")
+    return "unknown"
+
+
+def provenance_header(key: str, version: str, source: str) -> str:
+    if version == "unknown":
+        return f"// {key} downloaded from {source}\n\n"
+    return f"// {key}@{version} downloaded from {source}\n\n"
+
+
+def prepare_body(raw: bytes, key: str, version: str, source: str) -> bytes:
+    try:
+        body = raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ImportmapError(f"{source} did not return UTF-8 JavaScript: {error}") from error
+    body = SOURCE_MAP_RE.sub("", body).rstrip() + "\n"
+    return (provenance_header(key, version, source) + body).encode("utf-8")
+
+
+def fetch(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace").strip()
+        raise ImportmapError(f"GET {url} failed with HTTP {error.code}: {detail}") from error
+    except urllib.error.URLError as error:
+        raise ImportmapError(f"GET {url} failed: {error.reason}") from error
+
+
+def jspm_imports(specs: list[str]) -> dict[str, str]:
+    payload = {
+        "install": specs,
+        "flattenScope": True,
+        "env": ["browser", "module", "production"],
+        "provider": "jspm.io",
+    }
+    request = urllib.request.Request(
+        JSPM_ENDPOINT,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            data = json.load(response)
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace").strip()
+        raise ImportmapError(f"JSPM failed with HTTP {error.code}: {detail}") from error
+    except urllib.error.URLError as error:
+        raise ImportmapError(f"JSPM request failed: {error.reason}") from error
+    except json.JSONDecodeError as error:
+        raise ImportmapError(f"JSPM returned invalid JSON: {error}") from error
+
+    if not isinstance(data, dict):
+        raise ImportmapError("JSPM returned an unexpected response")
+    if "error" in data:
+        raise ImportmapError(f"JSPM: {data['error']}")
+
+    mapping = data.get("map") or {}
+    imports = mapping.get("imports")
+    if not isinstance(imports, dict) or not imports:
+        raise ImportmapError(f"JSPM found no imports for {', '.join(specs)}")
+
+    scopes = mapping.get("scopes") or {}
+    if scopes:
+        print(
+            "warning: JSPM returned scoped imports; this tool only writes flat imports. "
+            "The resulting map may be incomplete.",
+            file=sys.stderr,
+        )
+    return imports
+
+
+def write_pin(key: str, source: str, raw: bytes, imports: dict, lock: dict) -> str:
+    filename = vendor_filename(key)
+    version = version_from_source(source)
+    body = prepare_body(raw, key, version, source)
+    path = VENDOR_DIR / filename
+    write_bytes_atomic(path, body)
+
+    url = vendor_url(filename)
+    imports[key] = url
+    lock["pins"][key] = {
+        "file": relative(path),
+        "sha256": sha256(body),
+        "source": source,
+        "url": url,
+        "version": version,
+    }
+    return f"{key} {version} -> {relative(path)}"
+
+
+def command_pin(specs: list[str]) -> int:
+    imports_map = load_importmap()
+    imports_map["imports"].setdefault(CONTROLLERS_KEY, CONTROLLERS_URL)
+    lock = load_lock()
+    resolved = jspm_imports(specs)
+
+    for key, source in resolved.items():
+        raw = fetch(source)
+        line = write_pin(key, source, raw, imports_map["imports"], lock)
+        print(f"Pinned {line}")
+
+    write_json(IMPORTMAP_FILE, imports_map)
+    write_json(LOCK_FILE, lock)
+    print(f"Updated {relative(IMPORTMAP_FILE)} and {relative(LOCK_FILE)}")
+    print("Run ./bin/importmap check to verify the pins.")
+    return 0
+
+
+def command_unpin(names: list[str]) -> int:
+    imports_map = load_importmap()
+    lock = load_lock()
+    removed = 0
+
+    for name in names:
+        if name == CONTROLLERS_KEY:
+            print(
+                f"error: `{CONTROLLERS_KEY}` is the controller prefix and cannot be unpinned",
+                file=sys.stderr,
+            )
+            continue
+
+        entry = lock["pins"].pop(name, None)
+        imports_map["imports"].pop(name, None)
+        if entry is None:
+            print(f"warning: `{name}` is not pinned", file=sys.stderr)
+            continue
+
+        removed += 1
+        still_used = any(pin.get("file") == entry.get("file") for pin in lock["pins"].values())
+        if not still_used:
+            path = ROOT / entry["file"]
+            path.unlink(missing_ok=True)
+        print(f"Unpinned {name}")
+
+    write_json(IMPORTMAP_FILE, imports_map)
+    write_json(LOCK_FILE, lock)
+    if removed == 0:
+        return 1
+    print(f"Updated {relative(IMPORTMAP_FILE)} and {relative(LOCK_FILE)}")
+    return 0
+
+
+def command_install() -> int:
+    imports_map = load_importmap()
+    imports_map["imports"].setdefault(CONTROLLERS_KEY, CONTROLLERS_URL)
+    lock = load_lock()
+    if not lock["pins"]:
+        print("No pins to install.")
+        return 0
+
+    for key, entry in lock["pins"].items():
+        source = entry["source"]
+        version = entry.get("version") or version_from_source(source)
+        body = prepare_body(fetch(source), key, version, source)
+        actual = sha256(body)
+        if actual != entry["sha256"]:
+            raise ImportmapError(
+                f"{key}: downloaded file does not match the pinned SHA-256.\n"
+                f"  expected: {entry['sha256']}\n"
+                f"  actual:   {actual}\n"
+                "The source changed. Review it, then re-pin the package at this "
+                "version to update the lock deliberately."
+            )
+        write_bytes_atomic(ROOT / entry["file"], body)
+        imports_map["imports"][key] = entry["url"]
+        print(f"Installed {key} {version} -> {entry['file']}")
+
+    write_json(IMPORTMAP_FILE, imports_map)
+    print("All pins installed.")
+    return 0
+
+
+def command_check() -> int:
+    if not IMPORTMAP_FILE.exists():
+        print(f"error: {relative(IMPORTMAP_FILE)} is missing", file=sys.stderr)
+        return 1
+    if not LOCK_FILE.exists():
+        print(f"error: {relative(LOCK_FILE)} is missing", file=sys.stderr)
+        return 1
+
+    imports_map = load_importmap()
+    lock = load_lock()
+    errors: list[str] = []
+
+    if imports_map["imports"].get(CONTROLLERS_KEY) != CONTROLLERS_URL:
+        errors.append(
+            f"{CONTROLLERS_KEY} must map to {CONTROLLERS_URL} "
+            f"(found {imports_map['imports'].get(CONTROLLERS_KEY)!r})"
+        )
+
+    pins = lock["pins"]
+    for key, entry in pins.items():
+        missing = [field for field in ("file", "sha256", "url") if field not in entry]
+        if missing:
+            errors.append(f"{key}: lock entry is missing {', '.join(missing)}")
+            continue
+
+        path = ROOT / entry["file"]
+        if not path.exists():
+            errors.append(f"{key}: missing file {entry['file']}")
+        else:
+            actual = sha256(path.read_bytes())
+            if actual != entry["sha256"]:
+                errors.append(
+                    f"{key}: SHA-256 mismatch for {entry['file']} "
+                    f"(expected {entry['sha256']}, got {actual})"
+                )
+
+        mapped = imports_map["imports"].get(key)
+        if mapped != entry["url"]:
+            errors.append(f"{key}: import map points to {mapped!r}, expected {entry['url']!r}")
+
+    for key, value in imports_map["imports"].items():
+        if key == CONTROLLERS_KEY:
+            continue
+        if isinstance(value, str) and value.startswith("/static/vendor/") and key not in pins:
+            errors.append(f"{key}: vendor import map entry has no lock entry")
+
+    if errors:
+        for error in errors:
+            print(f"error: {error}", file=sys.stderr)
+        return 1
+
+    print(f"OK: {len(pins)} pin(s) verified.")
+    return 0
+
+
+def command_list() -> int:
+    lock = load_lock()
+    pins = lock["pins"]
+    if not pins:
+        print("No pins.")
+        return 0
+
+    width = max(len(key) for key in pins)
+    print(f"{'KEY'.ljust(width)}  {'VERSION'.ljust(10)}  FILE")
+    for key in sorted(pins):
+        entry = pins[key]
+        print(
+            f"{key.ljust(width)}  {entry.get('version', '?').ljust(10)}  "
+            f"{entry.get('file', '?')}"
+        )
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="bin/importmap",
+        description="Pin browser-ready ES modules into assets/static/vendor.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    pin = subparsers.add_parser("pin", help="resolve, download, and pin packages")
+    pin.add_argument("packages", nargs="+", metavar="PACKAGE")
+
+    unpin = subparsers.add_parser("unpin", help="remove pinned packages")
+    unpin.add_argument("packages", nargs="+", metavar="PACKAGE")
+
+    subparsers.add_parser("install", help="re-download every pinned package")
+    subparsers.add_parser("check", help="verify files, hashes, and the import map")
+    subparsers.add_parser("list", help="list pinned packages")
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    try:
+        if args.command == "pin":
+            return command_pin(args.packages)
+        if args.command == "unpin":
+            return command_unpin(args.packages)
+        if args.command == "install":
+            return command_install()
+        if args.command == "check":
+            return command_check()
+        if args.command == "list":
+            return command_list()
+    except ImportmapError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    parser.error(f"unknown command {args.command}")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

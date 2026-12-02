@@ -3,7 +3,24 @@
 [Loco](https://loco.rs) is a web and API framework running on Rust.
 
 This is the **SaaS starter** which includes a `User` model and authentication based on JWT.
-It also includes configuration sections that help you pick either a frontend or a server-side template setup for your fullstack server.
+The app uses Tera server-side rendering with native import maps and Stimulus for the frontend.
+
+## Local-first, single-user
+
+Skyfilm is built to run on one machine for one user. That determines the stack:
+
+- **Database: SQLite only.** The app compiles Loco with `db-sqlite` and
+  SeaORM with `sqlx-sqlite`. Do not add `db-postgres` or a Postgres service.
+  SQLite has a single writer, so the connection pool is capped at one.
+- **No Redis.** Caching is in-process (`cache_inmem`), and workers run inside
+  the Loco process. There is no queue broker to start.
+- **No Node.js or Ruby frontend toolchain.** JavaScript is loaded with native
+  import maps and Stimulus. Third-party files are vendored and committed, so
+  there is no `npm install`, bundler, or `node_modules`.
+- **CI matches local.** Tests run against the SQLite database from
+  `config/test.yaml`; the workflow has no service containers.
+- **Production** still requires `DATABASE_URL`, but it must be a `sqlite://`
+  file URI, not a Postgres URI.
 
 ## Quick Start
 
@@ -16,6 +33,9 @@ First-time setup:
 
 `./bin/dev` runs the Loco server and the Tailwind watcher in one terminal. See
 [Tailwind and one-terminal development](#tailwind-and-one-terminal-development).
+
+The JavaScript is already committed under `assets/static/vendor/`; there is no
+`npm install` step. See [Frontend: import map + Stimulus](#frontend-import-map--stimulus).
 
 ```text
 [web] listening on http://0.0.0.0:5150
@@ -80,7 +100,7 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 |---|---|
 | `assets/tailwind/input.css` | Tailwind source |
 | `assets/static/css/output.css` | generated CSS, served at `/static/css/output.css`; gitignored |
-| `assets/views/home/hello.html` | includes the stylesheet link |
+| `assets/views/layouts/application.html` | includes the stylesheet link |
 | `Procfile.dev` | dev process list read by `bin/dev` |
 | `bin/dev` | single-terminal process runner |
 | `bin/setup-tailwind` | downloads the standalone Tailwind CLI |
@@ -93,13 +113,15 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 ```css
 @import "tailwindcss" source(none);
 @source "../views";
+@source "../static/javascript";
 ```
 
-`source(none)` disables Tailwind's automatic project-wide scan, and
-`@source "../views"` limits it to the Tera templates. This also keeps Tailwind
-from watching its own `output.css`, which would otherwise trigger an endless
-rebuild loop. If you add Tailwind classes outside `assets/views`, add another
-`@source` line for that file or directory.
+`source(none)` disables Tailwind's automatic project-wide scan.
+`@source "../views"` covers the Tera templates, and
+`@source "../static/javascript"` covers classes that controllers add
+dynamically. This also keeps Tailwind from watching its own `output.css`, which
+would otherwise trigger an endless rebuild loop. If you add Tailwind classes
+anywhere else, add another `@source` line.
 
 ### Production
 
@@ -108,8 +130,9 @@ rebuild loop. If you add Tailwind classes outside `assets/views`, add another
 cargo build --release
 ```
 
-If you do not enable Loco's `embedded_assets` feature, ship `assets/static/`
-next to the binary. If you do enable it, run `./bin/build-css` before
+If you do not enable Loco's `embedded_assets` feature, ship the `assets/`
+directory next to the binary; it contains the views, CSS, and vendored
+JavaScript. If you do enable it, run `./bin/build-css` before
 `cargo build --release`.
 
 ### Troubleshooting
@@ -120,10 +143,159 @@ next to the binary. If you do enable it, run `./bin/build-css` before
 - Distrobox does not see file changes — add `--poll=500` to the `css` command.
 - Port already in use — `PORT=5151 ./bin/dev`.
 - `bin/dev` exits when one process dies — intentional; the log says which one.
+- `Failed to resolve module specifier` — the import map and the lock disagree;
+  run `./bin/importmap check`.
+- A controller does not load — the identifier must match the filename:
+  `data-controller="clock"` loads `controllers/clock_controller.js`.
+- `404` under `/static/vendor/` — run `./bin/importmap install` to restore the
+  committed files.
+- A class added from JavaScript is missing — add its directory to
+  `assets/tailwind/input.css` with `@source`, then rebuild the CSS.
+
+## Frontend: import map + Stimulus
+
+The browser loads JavaScript natively. There is no Node.js, no `package.json`,
+no bundler, no Ruby gem, and no Turbo. Tera still renders the HTML; Stimulus
+adds behavior to it.
+
+### How it fits together
+
+- `assets/views/layouts/application.html` is the Tera layout. It links the
+  stylesheet, emits the import map, and loads `application.js` as a module.
+- `assets/views/layouts/_importmap.html` is pure JSON. It tells the browser how
+  to resolve bare imports (`@hotwired/stimulus`, `dayjs`) and the
+  `controllers/` prefix. It is named `.html` because Tera only loads `*.html`.
+- `assets/static/javascript/` is the app's own JavaScript, served as-is at
+  `/static/javascript/`.
+- `assets/static/vendor/` holds third-party files, served at
+  `/static/vendor/`. Rails calls its equivalent `vendor/javascript`; Loco
+  already serves `assets/static`, so this is the matching location.
+- `assets/static/javascript/stimulus-loading.js` lazy-loads controllers by
+  convention. `data-controller="hello"` loads
+  `controllers/hello_controller.js`, with no import map edit.
+
+Native import maps are required: Chrome 89+, Firefox 108+, Safari 16.4+. No
+`es-module-shims` polyfill is included.
+
+### Adding a controller
+
+Create `assets/static/javascript/controllers/clock_controller.js`:
+
+```js
+import { Controller } from "@hotwired/stimulus"
+
+export default class extends Controller {
+  connect() {
+    this.element.textContent = new Date().toLocaleString()
+  }
+}
+```
+
+Use it in a Tera template:
+
+```html
+<div data-controller="clock"></div>
+```
+
+No registration and no import map change. For a nested controller, use
+`data-controller="admin--user"` and put the file at
+`controllers/admin/user_controller.js`.
+
+### Adding a JavaScript library
+
+Use `bin/importmap`. It calls the same JSPM generator that Rails'
+`importmap-rails` uses, downloads the browser-ready ESM file(s), updates the
+import map, and records the version and SHA-256 in
+`config/importmap.lock.json`.
+
+```sh
+./bin/importmap pin dayjs@1.11.23
+```
+
+Then import it from a controller:
+
+```js
+import dayjs from "dayjs"
+```
+
+Day.js is a good example of why JSPM is useful: its npm package is UMD, but
+JSPM returns an ESM wrapper, so the import works without a bundler.
+
+Plugins are separate pins:
+
+```sh
+./bin/importmap pin dayjs@1.11.23/plugin/utc dayjs@1.11.23/plugin/timezone
+```
+
+```js
+import dayjs from "dayjs"
+import utc from "dayjs/plugin/utc"
+import timezone from "dayjs/plugin/timezone"
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
+```
+
+Other commands:
+
+| Command | Purpose |
+|---|---|
+| `./bin/importmap list` | show pinned packages |
+| `./bin/importmap check` | verify files, hashes, and the import map |
+| `./bin/importmap install` | re-download every pin from the lock |
+| `./bin/importmap unpin dayjs` | remove a pin |
+
+Some packages resolve to several keys. `./bin/importmap list` shows them, and
+you can unpin each one you no longer need.
+
+The helper uses Python 3's standard library. It is only needed when adding or
+upgrading JavaScript; the app runtime is pure Rust and serves the committed
+files. Pin exact versions for reproducibility.
+
+Import maps only cover JavaScript. If a library also ships CSS (Swiper,
+Toastify, and similar), put the CSS in `assets/static/vendor/` and link it from
+the layout, or import it from the Tailwind source.
+
+The vendor files are committed. `config/importmap.lock.json` is the source of
+truth for versions, source URLs, and hashes.
+`assets/static/vendor/README.md` records the licenses.
+
+If JSPM is not reachable, you can also copy a browser-ready ESM file from a
+Rails importmap app into `assets/static/vendor/`, add its entry to
+`_importmap.html`, and record it in `config/importmap.lock.json`. An entry
+inside `pins` looks like this:
+
+```json
+"dayjs": {
+  "file": "assets/static/vendor/dayjs.js",
+  "sha256": "<sha256 of the file>",
+  "source": "https://example.com/dayjs.js",
+  "url": "/static/vendor/dayjs.js",
+  "version": "1.11.23"
+}
+```
+
+The native `pin` command is preferred because it writes all of that for you.
+
+### Frontend files
+
+| Path | Purpose |
+|---|---|
+| `assets/views/layouts/application.html` | Tera layout, stylesheet, import map, module script |
+| `assets/views/layouts/_importmap.html` | pure JSON import map, updated by `bin/importmap` |
+| `assets/static/javascript/application.js` | starts Stimulus and the controller loader |
+| `assets/static/javascript/stimulus-loading.js` | lazy controller autoloader |
+| `assets/static/javascript/controllers/` | app controllers |
+| `assets/static/vendor/` | committed third-party ESM files |
+| `assets/static/vendor/README.md` | vendored versions and licenses |
+| `bin/importmap` | pin / unpin / install / check / list helper |
+| `config/importmap.lock.json` | pinned versions, sources, and SHA-256 hashes |
 
 ## Full Stack Serving
 
-You can check your [configuration](config/development.yaml) to pick either frontend setup or server-side rendered template, and activate the relevant configuration sections.
+This app uses Tera server-side rendering plus Stimulus; it is not a separate
+SPA. The JSON API under `/api` remains available for programmatic clients and
+tests.
 
 ## Getting help
 

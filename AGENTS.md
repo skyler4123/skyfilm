@@ -33,9 +33,24 @@ not, read it directly — it is a normal markdown file.
 3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
    call a model method, and render.
 
+## Project constraints
+
+Skyfilm is local-first and single-user. SQLite is the only database; do not
+add `db-postgres`, a Postgres service, or a Postgres `DATABASE_URL`. There is
+no Redis: caching is in-process (`cache_inmem`) and workers run in the Loco
+process.
+
+The frontend is native import maps plus Stimulus — no Node.js, no Ruby, no
+bundler, and no Turbo. Third-party JavaScript is committed under
+`assets/static/vendor/` and tracked in `config/importmap.lock.json`. App
+controllers live in `assets/static/javascript/controllers/` and lazy-load by
+naming convention. Add libraries with `./bin/importmap pin ...`; do not add a
+package manager.
+
 ## Before you call it done
 
 ```sh
+./bin/importmap check
 cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo test
