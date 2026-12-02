@@ -7,8 +7,8 @@
 # secret or a localhost database is worse than one that refuses to boot.
 #
 # The variables this file requires:
-#   DATABASE_URL, JWT_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
-#   depending on which features you generated.
+#   DATABASE_URL (a sqlite:// file URI), JWT_SECRET, HOST, and the MAILER_*
+#   set below.
 
 # Application logging configuration
 logger:

@@ -5,6 +5,20 @@
 This is the **SaaS starter** which includes a `User` model and authentication based on JWT.
 It also includes configuration sections that help you pick either a frontend or a server-side template setup for your fullstack server.
 
+## Local-first, single-user
+
+Skyfilm is built to run on one machine for one user. That determines the stack:
+
+- **Database: SQLite only.** The app compiles Loco with `db-sqlite` and
+  SeaORM with `sqlx-sqlite`. Do not add `db-postgres` or a Postgres service.
+  SQLite has a single writer, so the connection pool is capped at one.
+- **No Redis.** Caching is in-process (`cache_inmem`), and workers run inside
+  the Loco process. There is no queue broker to start.
+- **CI matches local.** Tests run against the SQLite database from
+  `config/test.yaml`; the workflow has no service containers.
+- **Production** still requires `DATABASE_URL`, but it must be a `sqlite://`
+  file URI, not a Postgres URI.
+
 ## Quick Start
 
 First-time setup:

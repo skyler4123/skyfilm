@@ -33,6 +33,13 @@ not, read it directly — it is a normal markdown file.
 3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
    call a model method, and render.
 
+## Project constraints
+
+Skyfilm is local-first and single-user. SQLite is the only database; do not
+add `db-postgres`, a Postgres service, or a Postgres `DATABASE_URL`. There is
+no Redis: caching is in-process (`cache_inmem`) and workers run in the Loco
+process.
+
 ## Before you call it done
 
 ```sh
