@@ -1,13 +1,37 @@
-# Welcome to Loco :train:
+# Skyfilm
 
-[Loco](https://loco.rs) is a web and API framework running on Rust.
+Skyfilm is a screenplay-to-production management platform with an AI video
+workflow, organized the way a film director runs a project. It is not a final
+video editor and not a single-purpose AI generator. It is the production hub
+that connects the written script, reusable creative assets, camera and prompt
+direction, shot iterations, and rendered outputs.
 
-This is the **SaaS starter** which includes a `User` model and authentication based on JWT.
-The app uses Tera server-side rendering with native import maps and Stimulus for the frontend.
+## Current stage: local, single-user
 
-## Local-first, single-user
+Skyfilm is built first for one creator working locally on their own machine:
+free to use, fast to iterate, and focused on validating the end-to-end
+production workflow before taking on external infrastructure or monetization.
 
-Skyfilm is built to run on one machine for one user. That determines the stack:
+## Long-term vision: orchestration platform
+
+If the product gains traction, Skyfilm can grow into a broader orchestration
+platform that coordinates multiple rendering engines, supports teams and
+organizations, tracks file storage usage, and meters billable service actions.
+
+## Scope boundary: no final editing
+
+Skyfilm does not replace non-linear editing software. Once shots are generated
+and approved, the user takes the resulting media files into an external editing
+tool to assemble the final cut.
+
+## Stack: local-first, single-user
+
+Skyfilm is built with [Loco](https://loco.rs) on Rust, with Tera server-side
+rendering, native import maps and Stimulus for the frontend, and SQLite. The
+repository started from Loco's SaaS starter, so it includes a `User` model and
+JWT authentication.
+
+The current local stage determines the stack:
 
 - **Database: SQLite only.** The app compiles Loco with `db-sqlite` and
   SeaORM with `sqlx-sqlite`. Do not add `db-postgres` or a Postgres service.

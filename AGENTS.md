@@ -4,6 +4,16 @@ This is a [Loco](https://loco.rs) app — **Rails for Rust**. When you are unsur
 how something should work here, the answer is almost always "the way Rails does
 it." Where Loco diverges, it is because Rust forced it.
 
+## What this app is
+
+Skyfilm is a screenplay-to-production management and AI video workflow app. It
+connects a written script, reusable creative assets, camera and prompt
+direction, shot iterations, and rendered outputs — organized the way a film
+director runs a project. It is **not** a video editor: final cuts are assembled
+in external non-linear editing software. Build for a single local creator first;
+teams, multiple render engines, and billing are long-term concerns, not current
+requirements.
+
 ## Read this first
 
 A complete Loco skill ships with this app at **`.claude/skills/loco/`**, matched
