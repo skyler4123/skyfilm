@@ -1,3 +1,5 @@
+#![allow(clippy::result_large_err)]
+
 #[allow(unused_imports)]
 use loco_rs::{cli::playground, prelude::*};
 use skyfilm::app::App;

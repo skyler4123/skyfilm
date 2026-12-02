@@ -291,6 +291,84 @@ The native `pin` command is preferred because it writes all of that for you.
 | `bin/importmap` | pin / unpin / install / check / list helper |
 | `config/importmap.lock.json` | pinned versions, sources, and SHA-256 hashes |
 
+## System tests (browser)
+
+Feature tests use a real headless browser through
+[thirtyfour](https://github.com/stevepryde/thirtyfour) and W3C WebDriver. They
+cover what request tests cannot: the import map, vendored Stimulus, lazy
+controller loading, and real click behavior.
+
+The suite is opt-in, so `cargo test` stays fast and needs no browser. The
+setup script currently targets Linux x86_64:
+
+```sh
+./bin/setup-e2e     # one-time: pinned Chrome for Testing + chromedriver
+./bin/test-e2e      # the browser suite
+```
+
+Debug with a visible browser or a single test:
+
+```sh
+E2E_HEADED=1 ./bin/test-e2e -- --nocapture
+./bin/test-e2e home_page_renders
+```
+
+### How it fits together
+
+| Path | Purpose |
+|---|---|
+| `tests/system/main.rs` | test-target entry point |
+| `tests/system/harness.rs` | app server, browser session, cleanup |
+| `tests/system/home.rs` | homepage feature tests |
+| `bin/setup-e2e` | downloads pinned Chrome for Testing + chromedriver into `.e2e/` |
+| `bin/test-e2e` | preflight and `cargo test --features e2e --test system` |
+
+The harness boots the Loco app in-process, serves its router on an ephemeral
+`127.0.0.1` port, and keeps the real `AppContext`. Future tests can seed users
+and assert database or mailer state while the browser drives the UI. It does
+not spawn `cargo loco start`, which would be slower and hide the app context.
+
+Chrome for Testing is pinned in `bin/setup-e2e` and cached in CI. Update
+`CHROME_VERSION` there to upgrade; the CI cache key hashes that script, so it
+invalidates automatically. The `.e2e/` directory is gitignored.
+
+Each test boots with a fresh temporary SQLite database through
+`boot_test_with_create_db`, and the suite stays serial so browser and server
+resources remain predictable. Keep `#[serial]` when adding tests.
+
+### Adding a test
+
+Add a module under `tests/system/`, register it in `tests/system/main.rs`, and
+use the harness:
+
+```rust
+use serial_test::serial;
+use thirtyfour::prelude::*;
+
+use crate::harness::run_test;
+
+#[tokio::test]
+#[serial]
+async fn can_do_something() {
+    run_test(|driver, ctx| async move {
+        driver.goto(ctx.url("/")).await?;
+        driver
+            .query(By::Testid("my-button"))
+            .single()
+            .await?
+            .click()
+            .await?;
+        Ok(())
+    })
+    .await;
+}
+```
+
+Give important elements stable `data-testid` hooks and select them with
+`By::Testid`. Prefer semantic selectors for things like headings and images.
+The browser suite runs as a separate CI job; plain `cargo test` never starts a
+browser.
+
 ## Full Stack Serving
 
 This app uses Tera server-side rendering plus Stimulus; it is not a separate

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Download the pinned Chrome for Testing browser and matching chromedriver used
+# by the system/browser tests. No root, no Docker, no Node.js.
+#
+# Pin the version so local runs and CI exercise the same browser. Override with
+# CHROME_VERSION=... when upgrading intentionally.
+set -euo pipefail
+
+cd "$(dirname "$0")/.." || exit 1
+
+VERSION="${CHROME_VERSION:-158.0.8127.91}"
+DEST=".e2e"
+CHROME_BIN="$DEST/chrome-linux64/chrome"
+DRIVER_BIN="$DEST/chromedriver-linux64/chromedriver"
+
+case "$(uname -s)" in
+  Linux) ;;
+  *) echo "System tests currently support Linux only (found $(uname -s))." >&2; exit 1 ;;
+esac
+
+case "$(uname -m)" in
+  x86_64|amd64) ;;
+  *) echo "System tests currently support x86_64 only (found $(uname -m))." >&2; exit 1 ;;
+esac
+
+if [[ "${FORCE:-0}" != "1" \
+   && -x "$CHROME_BIN" \
+   && -x "$DRIVER_BIN" \
+   && "$(cat "$DEST/version" 2>/dev/null || true)" == "$VERSION" ]]; then
+  echo "Chrome for Testing $VERSION already installed in $DEST"
+  exit 0
+fi
+
+BASE="https://storage.googleapis.com/chrome-for-testing-public/$VERSION/linux64"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+echo "Downloading Chrome for Testing $VERSION (linux64)..."
+curl -fsSL "$BASE/chrome-linux64.zip" -o "$TMP/chrome.zip"
+curl -fsSL "$BASE/chromedriver-linux64.zip" -o "$TMP/chromedriver.zip"
+
+rm -rf "$DEST/chrome-linux64" "$DEST/chromedriver-linux64"
+mkdir -p "$DEST"
+
+echo "Extracting..."
+# `python3 -m zipfile -e` drops Unix mode bits, which makes Chrome's helper
+# binaries (crashpad, sandbox) non-executable. Preserve the modes from the zip
+# instead of relying on `unzip` being installed.
+extract_zip() {
+  python3 - "$1" "$2" <<'PY'
+import os
+import sys
+import zipfile
+
+archive, dest = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(archive) as zf:
+    for info in zf.infolist():
+        path = zf.extract(info, dest)
+        mode = info.external_attr >> 16
+        if mode:
+            os.chmod(path, mode)
+PY
+}
+
+extract_zip "$TMP/chrome.zip" "$DEST"
+extract_zip "$TMP/chromedriver.zip" "$DEST"
+
+chmod +x "$CHROME_BIN" "$DRIVER_BIN"
+printf '%s\n' "$VERSION" > "$DEST/version"
+
+echo "Installed Chrome for Testing $VERSION:"
+echo "  $CHROME_BIN"
+echo "  $DRIVER_BIN"
