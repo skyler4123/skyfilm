@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Rails-like dev runner: reads Procfile.dev, starts each process in its own
+# session, prefixes logs, and stops everything on Ctrl+C.
+# No Foreman/Ruby; Tailwind is the standalone binary in ./bin/tailwindcss.
+set -uo pipefail
+
+cd "$(dirname "$0")/.." || exit 1
+
+export PORT="${PORT:-5150}"
+
+if [[ ! -x ./bin/tailwindcss ]]; then
+  echo "Tailwind standalone CLI missing. Run ./bin/setup-tailwind first." >&2
+  exit 1
+fi
+
+if [[ ! -f Procfile.dev ]]; then
+  echo "Procfile.dev not found." >&2
+  exit 1
+fi
+
+# Build once so the first request already has CSS.
+./bin/tailwindcss \
+  -i ./assets/tailwind/input.css \
+  -o ./assets/static/css/output.css || exit 1
+
+declare -a pids=()
+
+prefix() {
+  local name="$1" line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    printf '[%s] %s\n' "$name" "$line"
+  done
+}
+
+cleanup() {
+  trap - INT TERM EXIT
+  for pid in "${pids[@]}"; do
+    # Each process was started with setsid, so kill its whole group.
+    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+}
+trap cleanup INT TERM EXIT
+
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line="${line%$'\r'}"
+  line="${line#"${line%%[![:space:]]*}"}"
+  [[ -z "$line" || "$line" == \#* ]] && continue
+
+  name="${line%%:*}"
+  cmd="${line#*:}"
+  name="${name//[[:space:]]/}"
+  cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+  cmd="${cmd%"${cmd##*[![:space:]]}"}"
+  [[ -z "$name" || -z "$cmd" ]] && continue
+
+  setsid bash -c "$cmd" \
+    > >(prefix "$name") \
+    2> >(prefix "$name" >&2) &
+  pids+=("$!")
+done < Procfile.dev
+
+if ((${#pids[@]} == 0)); then
+  echo "No processes found in Procfile.dev." >&2
+  exit 1
+fi
+
+# Exit when either process exits, then clean up the other.
+wait -n
+status=$?
+exit "$status"

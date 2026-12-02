@@ -1,12 +1,23 @@
-<html><body>
-  <img src="/static/image.png" width="200"/>
-  <br/>
-  find this tera template at <code>assets/views/home/hello.html</code>: 
-  <br/>
-  <br/>
-  {{ t(key="hello-world", lang="en-US") }}, 
-  <br/>
-  {{ t(key="hello-world", lang="de-DE") }}
-  
-</body></html>
-  
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skyfilm</title>
+  <link rel="stylesheet" href="/static/css/output.css">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+  <main class="mx-auto flex max-w-2xl flex-col items-start gap-6 p-8">
+    <h1 class="text-3xl font-bold text-blue-600">Skyfilm</h1>
+    <img src="/static/image.png" width="200" alt="Skyfilm" class="rounded-lg shadow">
+    <p class="text-slate-600">
+      find this tera template at
+      <code class="rounded bg-slate-200 px-2 py-1 font-mono text-sm text-">assets/views/home/hello.html</code>
+    </p>
+    <p class="text-lg">
+      {{ t(key="hello-world", lang="en-US") }},
+      {{ t(key="hello-world", lang="de-DE") }}
+    </p>
+  </main>
+</body>
+</html>

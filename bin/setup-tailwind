@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Download the standalone Tailwind CLI into ./bin/tailwindcss.
+# No Ruby gem, no Node.js, no package manager.
+set -euo pipefail
+
+cd "$(dirname "$0")/.." || exit 1
+mkdir -p bin
+
+VERSION="${TAILWINDCSS_VERSION:-4.3.4}"
+
+case "$(uname -s)" in
+  Linux)  OS=linux ;;
+  Darwin) OS=macos ;;
+  *) echo "Unsupported OS: $(uname -s)" >&2; exit 1 ;;
+esac
+
+case "$(uname -m)" in
+  x86_64|amd64)   ARCH=x64 ;;
+  arm64|aarch64)  ARCH=arm64 ;;
+  *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+
+URL="https://github.com/tailwindlabs/tailwindcss/releases/download/v${VERSION}/tailwindcss-${OS}-${ARCH}"
+
+echo "Downloading Tailwind CSS ${VERSION} (${OS}-${ARCH})..."
+curl -fsSL "$URL" -o bin/tailwindcss.tmp
+chmod +x bin/tailwindcss.tmp
+mv bin/tailwindcss.tmp bin/tailwindcss
+echo "Installed ./bin/tailwindcss"

@@ -17,3 +17,8 @@ target/
 
 *.sqlite
 *.sqlite-*
+
+# Generated Tailwind output and the project-local CLI
+/assets/static/css/output.css
+/bin/tailwindcss
+/bin/tailwindcss.tmp

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Minified Tailwind build for production.
+set -euo pipefail
+
+cd "$(dirname "$0")/.." || exit 1
+
+exec ./bin/tailwindcss \
+  -i ./assets/tailwind/input.css \
+  -o ./assets/static/css/output.css \
+  --minify
