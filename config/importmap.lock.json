@@ -1,0 +1,18 @@
+{
+  "pins": {
+    "@hotwired/stimulus": {
+      "file": "assets/static/vendor/@hotwired--stimulus.js",
+      "sha256": "3c6a2a5dd4742a8f7759733ef325bb0b9579d892a78cef33da81223dcc7e1b9a",
+      "source": "https://ga.jspm.io/npm:@hotwired/stimulus@3.2.2/dist/stimulus.js",
+      "url": "/static/vendor/@hotwired--stimulus.js",
+      "version": "3.2.2"
+    },
+    "dayjs": {
+      "file": "assets/static/vendor/dayjs.js",
+      "sha256": "0201ad0194aea34557784bbfc81744f6ce7361d819bb386fc54021299799286d",
+      "source": "https://ga.jspm.io/npm:dayjs@1.11.23/dayjs.min.js",
+      "url": "/static/vendor/dayjs.js",
+      "version": "1.11.23"
+    }
+  }
+}

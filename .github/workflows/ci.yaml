@@ -69,6 +69,8 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
+      - name: Check import map pins
+        run: ./bin/importmap check
       - name: Run cargo test
         uses: actions-rs/cargo@v1
         with:

@@ -22,3 +22,12 @@ target/
 /assets/static/css/output.css
 /bin/tailwindcss
 /bin/tailwindcss.tmp
+
+# Temporary files written by bin/importmap
+/assets/static/vendor/*.tmp
+/assets/views/layouts/*.tmp
+/config/*.tmp
+
+# Python bytecode from development helpers
+__pycache__/
+*.pyc
