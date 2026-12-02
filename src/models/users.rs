@@ -277,6 +277,69 @@ impl Model {
     }
 }
 
+impl Model {
+    /// Organization memberships for this user.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn organization_memberships(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<super::organization_memberships::Model>> {
+        Ok(self
+            .find_related(super::organization_memberships::Entity)
+            .all(db)
+            .await?)
+    }
+
+    /// Organizations this user belongs to through memberships.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn organizations(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<super::organizations::Model>> {
+        let rows = super::organization_memberships::Entity::find()
+            .filter(super::organization_memberships::Column::UserId.eq(self.id))
+            .find_with_related(super::organizations::Entity)
+            .all(db)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .flat_map(|(_, organizations)| organizations)
+            .collect::<Vec<_>>())
+    }
+
+    /// Production events triggered by this user.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn production_events(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<super::production_events::Model>> {
+        Ok(self
+            .find_related(super::production_events::Entity)
+            .all(db)
+            .await?)
+    }
+
+    /// Action usage events attributed to this user.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn action_usage_events(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<super::action_usage_events::Model>> {
+        Ok(self
+            .find_related(super::action_usage_events::Entity)
+            .all(db)
+            .await?)
+    }
+}
+
 impl ActiveModel {
     /// Sets the email verification information for the user and
     /// updates it in the database.

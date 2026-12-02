@@ -393,6 +393,29 @@ Give important elements stable `data-testid` hooks and select them with
 The browser suite runs as a separate CI job; plain `cargo test` never starts a
 browser.
 
+## Model tests and factories
+
+Model tests live in `tests/models/` and use the test-only factories in
+`tests/factories/`. The factories fill required fields with `fake` data and
+create required parents automatically, so a test only names the relationships
+it cares about:
+
+```rust
+use crate::factories::prelude::*;
+
+let project = project().name("Apollo").create(&db).await?;
+let scene = scene().for_project(&project).create(&db).await?;
+let shot = shot().for_scene(&scene).with_active_version().create(&db).await?;
+```
+
+Builders expose `for_project`, `for_shot`, `version_number`, `status`, and
+similar overrides. `create_list(factory, n, &db)` creates several rows. Run the
+model suite with:
+
+```sh
+cargo test --test mod models::
+```
+
 ## Full Stack Serving
 
 This app uses Tera server-side rendering plus Stimulus; it is not a separate

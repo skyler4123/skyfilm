@@ -1,7 +1,18 @@
 #![allow(elided_lifetimes_in_paths)]
 #![allow(clippy::wildcard_imports)]
 pub use sea_orm_migration::prelude::*;
+mod helpers;
 mod m20220101_000001_users;
+mod m20261202_000001_organizations;
+mod m20261202_000002_projects_and_scenes;
+mod m20261202_000003_assets_and_versions;
+mod m20261202_000004_script_elements;
+mod m20261202_000005_camera_presets;
+mod m20261202_000006_prompt_presets;
+mod m20261202_000007_shots_and_versions;
+mod m20261202_000008_shot_version_outputs;
+mod m20261202_000009_links;
+mod m20261202_000010_platform_metering;
 
 pub struct Migrator;
 
@@ -10,6 +21,16 @@ impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         vec![
             Box::new(m20220101_000001_users::Migration),
+            Box::new(m20261202_000001_organizations::Migration),
+            Box::new(m20261202_000002_projects_and_scenes::Migration),
+            Box::new(m20261202_000003_assets_and_versions::Migration),
+            Box::new(m20261202_000004_script_elements::Migration),
+            Box::new(m20261202_000005_camera_presets::Migration),
+            Box::new(m20261202_000006_prompt_presets::Migration),
+            Box::new(m20261202_000007_shots_and_versions::Migration),
+            Box::new(m20261202_000008_shot_version_outputs::Migration),
+            Box::new(m20261202_000009_links::Migration),
+            Box::new(m20261202_000010_platform_metering::Migration),
             // inject-above (do not remove this comment)
         ]
     }
