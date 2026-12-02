@@ -52,8 +52,9 @@ package manager.
 ```sh
 ./bin/importmap check
 cargo fmt --all
-cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --all-features -- -D warnings
 cargo test
+./bin/test-e2e   # browser/feature tests; one-time ./bin/setup-e2e first
 ```
 
 ## More

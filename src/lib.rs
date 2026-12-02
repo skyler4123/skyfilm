@@ -1,3 +1,8 @@
+// Loco's `Error` is larger than clippy's 128-byte threshold and appears in
+// every handler return type. Boxing it everywhere would be invasive, so keep
+// the framework's ergonomic `Result` alias.
+#![allow(clippy::result_large_err)]
+
 pub mod app;
 pub mod controllers;
 pub mod data;

@@ -9,15 +9,16 @@
     <code class="rounded bg-slate-200 px-2 py-1 font-mono text-sm text-slate-700">assets/views/home/hello.html</code>
   </p>
   <p class="text-lg">
-    {{ t(key="hello-world", lang="en-US") }},
-    {{ t(key="hello-world", lang="de-DE") }}
+    <span data-testid="hello-en">{{ t(key="hello-world", lang="en-US") }}</span>,
+    <span data-testid="hello-de">{{ t(key="hello-world", lang="de-DE") }}</span>
   </p>
   <p class="text-slate-600" data-controller="date">
-    Today is <span class="font-medium text-slate-900" data-date-target="output">…</span>
+    Today is
+    <span class="font-medium text-slate-900" data-date-target="output" data-testid="home-date">…</span>
   </p>
   <div data-controller="hello">
-    <button type="button" class="rounded bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700" data-action="hello#increment">
-      Clicked <span data-hello-target="count">0</span> times
+    <button type="button" class="rounded bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700" data-action="hello#increment" data-testid="home-hello-button">
+      Clicked <span data-hello-target="count" data-testid="home-hello-count">0</span> times
     </button>
   </div>
 </main>

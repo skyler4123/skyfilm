@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Run the browser/system tests (tests/system).
+#
+# One-time setup:  ./bin/setup-e2e
+# Headed debug:    E2E_HEADED=1 ./bin/test-e2e -- --nocapture
+# Single test:     ./bin/test-e2e home_page_renders
+set -euo pipefail
+
+cd "$(dirname "$0")/.." || exit 1
+
+CHROME_BIN="${E2E_CHROME_BINARY:-$PWD/.e2e/chrome-linux64/chrome}"
+DRIVER_BIN="${E2E_CHROMEDRIVER:-$PWD/.e2e/chromedriver-linux64/chromedriver}"
+
+if [[ ! -x "$CHROME_BIN" || ! -x "$DRIVER_BIN" ]]; then
+  echo "Chrome for Testing is not installed." >&2
+  echo "Run ./bin/setup-e2e once, or set E2E_CHROME_BINARY and E2E_CHROMEDRIVER." >&2
+  exit 1
+fi
+
+export E2E_CHROME_BINARY="$CHROME_BIN"
+export E2E_CHROMEDRIVER="$DRIVER_BIN"
+
+if [[ "${E2E_HEADED:-0}" == "1" ]]; then
+  echo "Running system tests in headed mode."
+fi
+
+exec cargo test --features e2e --test system "$@"

@@ -23,6 +23,9 @@ target/
 /bin/tailwindcss
 /bin/tailwindcss.tmp
 
+# Pinned Chrome for Testing + chromedriver used by the system tests
+/.e2e/
+
 # Temporary files written by bin/importmap
 /assets/static/vendor/*.tmp
 /assets/views/layouts/*.tmp

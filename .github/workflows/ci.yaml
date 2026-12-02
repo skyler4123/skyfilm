@@ -71,9 +71,41 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Check import map pins
         run: ./bin/importmap check
+      # `--all-features` would enable the `e2e` feature and run the browser
+      # suite without a browser. That suite has its own job below.
       - name: Run cargo test
         uses: actions-rs/cargo@v1
         with:
           command: test
-          args: --all-features --all
+          args: --all
+
+  system-test:
+    name: Run System Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+      - name: Cache Chrome for Testing
+        uses: actions/cache@v4
+        with:
+          path: .e2e
+          key: chrome-for-testing-${{ runner.os }}-${{ hashFiles('bin/setup-e2e') }}
+      - name: Install Chrome for Testing
+        run: ./bin/setup-e2e
+      - name: Install Tailwind CLI
+        run: ./bin/setup-tailwind
+      - name: Build CSS
+        run: ./bin/build-css
+      - name: Run system tests
+        run: ./bin/test-e2e
 

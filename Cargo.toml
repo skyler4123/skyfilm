@@ -12,6 +12,12 @@ default-run = "skyfilm-cli"
 [workspace.dependencies]
 loco-rs = { version = "1.4", default-features = false }
 
+[features]
+# Browser/system tests. Kept out of the default feature set so plain
+# `cargo test` never needs a browser or a WebDriver binary. Run them with
+# `./bin/test-e2e`, or `cargo test --features e2e --test system`.
+e2e = ["dep:thirtyfour"]
+
 [dependencies]
 loco-rs = { workspace = true , features = ["auth", "cli", "with-db", "cache_inmem", "worker", "db-sqlite", "compression", "generators", "mailer"] }
 serde = { version = "1", features = ["derive"] }
@@ -43,11 +49,19 @@ fluent-templates = { version = "0.15", features = ["tera"] }
 unic-langid = { version = "0.9" }
 # /view engine
 axum-extra = { version = "0.10", features = ["form"] }
+# WebDriver client for the browser/system tests. Optional: only compiled with
+# the `e2e` feature.
+thirtyfour = { version = "0.38", optional = true }
 
 [[bin]]
 name = "skyfilm-cli"
 path = "src/bin/main.rs"
 required-features = []
+
+[[test]]
+name = "system"
+path = "tests/system/main.rs"
+required-features = ["e2e"]
 
 [dev-dependencies]
 # `testing-core` leaves out the HTML selector assertions (`assert_css_*`);
@@ -61,3 +75,8 @@ insta = { version = "1.34", features = ["filters"] }
 # the size of target/.
 [profile.dev.package."*"]
 debug = false
+
+[lints.cargo]
+# `thirtyfour` is only named by the feature-gated `tests/system` target, which
+# Cargo's unused-dependency analysis does not attribute to the package.
+unused_dependencies = "allow"
