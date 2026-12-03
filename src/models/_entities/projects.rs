@@ -31,6 +31,8 @@ pub enum Relation {
     Assets,
     #[sea_orm(has_many = "super::camera_presets::Entity")]
     CameraPresets,
+    #[sea_orm(has_one = "super::folders::Entity")]
+    Folders,
     #[sea_orm(
         belongs_to = "super::organizations::Entity",
         from = "Column::OrganizationId",
@@ -70,6 +72,12 @@ impl Related<super::assets::Entity> for Entity {
 impl Related<super::camera_presets::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::CameraPresets.def()
+    }
+}
+
+impl Related<super::folders::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Folders.def()
     }
 }
 

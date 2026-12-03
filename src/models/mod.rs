@@ -1,3 +1,5 @@
+use loco_rs::model::{ModelError, ModelResult};
+use loco_rs::validation::{ModelValidationErrors, ValidationError};
 use sea_orm::ActiveValue;
 use uuid::Uuid;
 
@@ -18,13 +20,27 @@ pub(crate) fn assign_uid(uid: &mut ActiveValue<Uuid>) {
 ///
 /// # Errors
 /// Returns a validation error when the active model has not been saved yet.
-pub(crate) fn persisted_id(id: &ActiveValue<i64>) -> loco_rs::model::ModelResult<i64> {
+pub(crate) fn persisted_id(id: &ActiveValue<i64>) -> ModelResult<i64> {
     match id {
         ActiveValue::Set(id) | ActiveValue::Unchanged(id) => Ok(*id),
-        ActiveValue::NotSet => Err(loco_rs::model::ModelError::msg(
+        ActiveValue::NotSet => Err(ModelError::msg(
             "model must be persisted before using this association",
         )),
     }
+}
+
+/// Build the validation error the JSON API renders as a field-level 422.
+pub(crate) fn field_error(field: &str, code: &str) -> ModelError {
+    let mut errors = std::collections::BTreeMap::new();
+    errors.insert(
+        field.to_string(),
+        vec![ValidationError {
+            code: code.to_string(),
+            message: None,
+            params: std::collections::HashMap::new(),
+        }],
+    );
+    ModelError::Validation(ModelValidationErrors { errors })
 }
 pub mod action_usage_events;
 pub mod asset_versions;
@@ -33,6 +49,8 @@ pub mod assets;
 pub mod assets_shots_link;
 pub mod camera_preset_versions;
 pub mod camera_presets;
+pub mod files;
+pub mod folders;
 pub mod organization_memberships;
 pub mod organizations;
 pub mod production_events;

@@ -26,6 +26,10 @@ server:
   host: http://localhost
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
+    # Media uploads are capped here, including multipart overhead. Large video
+    # files still fit; the handler buffers one file in memory for now.
+    limit_payload:
+      body_limit: 100mb
     static:
       enable: true
       must_exist: true
@@ -34,6 +38,11 @@ server:
         uri: "/static"
         path: "assets/static"
       fallback: "assets/static/404.html"
+    # One route, two representations: /projects.json runs the /projects action
+    # with the JSON format selected.
+    respond_to:
+      enable: true
+      extension: true
     # Refuses cross-site form posts (Rails' protect_from_forgery).
     forgery_protection:
       enable: true
@@ -101,6 +110,12 @@ database:
   # Recreating schema when application loaded.  This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_recreate: false
 
+# Local media storage (Loco's Active Storage equivalent). Files land under
+# this directory as projects/{project_uid}/{folder_uid}/{file_uid}.{ext}.
+storage:
+  kind: Local
+  path: storage/development
+
 # Authentication Configuration
 auth:
   # JWT authentication
@@ -119,3 +134,7 @@ auth:
     # `from:` is one of Bearer, Cookie, Query. Cookie and Query also take a
     # `name:`. A YAML list of these tries each in order and uses the first
     # that yields a token. See https://loco.rs/docs/how-to/jwt-locations
+    location:
+      - from: Bearer
+      - from: Cookie
+        name: skyfilm_token

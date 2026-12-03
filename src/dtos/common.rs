@@ -1,5 +1,54 @@
+use loco_rs::controller::views::pagination::PagerMeta;
 use loco_rs::model::query::PageResponse;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+/// Pagination metadata shared by JSON list responses.
+#[derive(Debug, Deserialize, Serialize, TS)]
+#[ts(export, export_to = "../assets/static/javascript/types/")]
+pub struct Pagination {
+    #[ts(type = "number")]
+    pub page: u64,
+    #[ts(type = "number")]
+    pub page_size: u64,
+    #[ts(type = "number")]
+    pub total_pages: u64,
+    #[ts(type = "number")]
+    pub total_items: u64,
+}
+
+impl From<PagerMeta> for Pagination {
+    fn from(meta: PagerMeta) -> Self {
+        Self {
+            page: meta.page,
+            page_size: meta.page_size,
+            total_pages: meta.total_pages,
+            total_items: meta.total_items,
+        }
+    }
+}
+
+/// A successful mutation without a resource. `message` is a translation key.
+#[derive(Debug, Deserialize, Serialize, TS)]
+#[ts(export, export_to = "../assets/static/javascript/types/")]
+pub struct MessageResponse {
+    pub message: String,
+}
+
+/// One field-level validation error. The client maps `code` to Fluent copy.
+#[derive(Debug, Deserialize, Serialize, TS)]
+#[ts(export, export_to = "../assets/static/javascript/types/")]
+pub struct FieldError {
+    pub field: String,
+    pub code: String,
+}
+
+/// The error envelope for 422 and 404 responses.
+#[derive(Debug, Deserialize, Serialize, TS)]
+#[ts(export, export_to = "../assets/static/javascript/types/")]
+pub struct ValidationErrors {
+    pub errors: Vec<FieldError>,
+}
 
 /// A page of results: the items, plus the framework's pagination metadata
 /// flattened alongside them.

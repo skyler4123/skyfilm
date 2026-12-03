@@ -69,8 +69,10 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
-      - name: Check import map pins
+      - name: Check import map and app imports
         run: ./bin/importmap check
+      - name: Check design tokens
+        run: cargo test --test styling
       # `--all-features` would enable the `e2e` feature and run the browser
       # suite without a browser. That suite has its own job below.
       - name: Run cargo test

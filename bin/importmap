@@ -9,6 +9,10 @@ browser ESM map, downloads the files, and records them in
 The app only needs the committed files at runtime; the JSPM service is used
 by `pin` (and by `install` when restoring files) only.
 
+`check` also verifies the app import-map prefixes and enforces the project
+convention: cross-directory imports use a map name (`lib/...`,
+`controllers/...`) and include the `.js` extension.
+
 Usage:
     ./bin/importmap pin dayjs@1.11.23
     ./bin/importmap pin dayjs@1.11.23/plugin/utc
@@ -32,15 +36,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VENDOR_DIR = ROOT / "assets" / "static" / "vendor"
+APP_SOURCE_DIR = ROOT / "assets" / "static" / "javascript"
 IMPORTMAP_FILE = ROOT / "assets" / "views" / "layouts" / "_importmap.html"
 LOCK_FILE = ROOT / "config" / "importmap.lock.json"
 
-CONTROLLERS_KEY = "controllers/"
-CONTROLLERS_URL = "/static/javascript/controllers/"
+APP_PREFIXES = {
+    "controllers/": "/static/javascript/controllers/",
+    "lib/": "/static/javascript/lib/",
+}
 JSPM_ENDPOINT = "https://api.jspm.io/generate"
 USER_AGENT = "skyfilm-importmap/1.0"
 
 SOURCE_MAP_RE = re.compile(r"^//# sourceMappingURL=.*(?:\r?\n)?$", re.MULTILINE)
+APP_IMPORT_RE = re.compile(r"""^\s*(?:import|export)\b[^\n]*?\bfrom\s*["']([^"']+)["']""")
+APP_SIDE_EFFECT_IMPORT_RE = re.compile(r"""^\s*import\s*["']([^"']+)["']""")
 VERSION_RES = (
     re.compile(r"npm:(?P<package>@[^/]+/[^@/]+|[^@/]+)@(?P<version>[^/]+)/"),
     re.compile(r"/npm/(?P<package>@[^/]+/[^@/]+|[^@/]+)@(?P<version>[^/]+)/"),
@@ -84,6 +93,34 @@ def relative(path: Path) -> str:
         return path.relative_to(ROOT).as_posix()
     except ValueError:
         return str(path)
+
+
+def app_imports(path: Path):
+    """Yield (line number, specifier) for static imports in an app file."""
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        for pattern in (APP_IMPORT_RE, APP_SIDE_EFFECT_IMPORT_RE):
+            match = pattern.search(line)
+            if match:
+                yield lineno, match.group(1)
+                break
+
+
+def check_app_imports() -> list[str]:
+    """Reject imports that bypass the import map or omit the .js extension."""
+    errors: list[str] = []
+    for path in sorted(APP_SOURCE_DIR.rglob("*.js")):
+        for lineno, spec in app_imports(path):
+            location = f"{relative(path)}:{lineno}"
+            if spec.startswith("../"):
+                errors.append(f"{location}: use an import-map name, not `{spec}`")
+            elif spec.startswith("/static/javascript/"):
+                errors.append(f"{location}: import through the map, not `{spec}`")
+            elif (
+                any(spec.startswith(prefix) for prefix in APP_PREFIXES)
+                and not spec.endswith(".js")
+            ):
+                errors.append(f"{location}: app imports need `.js` (`{spec}`)")
+    return errors
 
 
 def load_importmap() -> dict:
@@ -212,7 +249,8 @@ def write_pin(key: str, source: str, raw: bytes, imports: dict, lock: dict) -> s
 
 def command_pin(specs: list[str]) -> int:
     imports_map = load_importmap()
-    imports_map["imports"].setdefault(CONTROLLERS_KEY, CONTROLLERS_URL)
+    for key, url in APP_PREFIXES.items():
+        imports_map["imports"].setdefault(key, url)
     lock = load_lock()
     resolved = jspm_imports(specs)
 
@@ -234,9 +272,9 @@ def command_unpin(names: list[str]) -> int:
     removed = 0
 
     for name in names:
-        if name == CONTROLLERS_KEY:
+        if name in APP_PREFIXES:
             print(
-                f"error: `{CONTROLLERS_KEY}` is the controller prefix and cannot be unpinned",
+                f"error: `{name}` is an app prefix and cannot be unpinned",
                 file=sys.stderr,
             )
             continue
@@ -264,7 +302,8 @@ def command_unpin(names: list[str]) -> int:
 
 def command_install() -> int:
     imports_map = load_importmap()
-    imports_map["imports"].setdefault(CONTROLLERS_KEY, CONTROLLERS_URL)
+    for key, url in APP_PREFIXES.items():
+        imports_map["imports"].setdefault(key, url)
     lock = load_lock()
     if not lock["pins"]:
         print("No pins to install.")
@@ -304,11 +343,12 @@ def command_check() -> int:
     lock = load_lock()
     errors: list[str] = []
 
-    if imports_map["imports"].get(CONTROLLERS_KEY) != CONTROLLERS_URL:
-        errors.append(
-            f"{CONTROLLERS_KEY} must map to {CONTROLLERS_URL} "
-            f"(found {imports_map['imports'].get(CONTROLLERS_KEY)!r})"
-        )
+    for key, url in APP_PREFIXES.items():
+        if imports_map["imports"].get(key) != url:
+            errors.append(
+                f"{key} must map to {url} "
+                f"(found {imports_map['imports'].get(key)!r})"
+            )
 
     pins = lock["pins"]
     for key, entry in pins.items():
@@ -333,10 +373,12 @@ def command_check() -> int:
             errors.append(f"{key}: import map points to {mapped!r}, expected {entry['url']!r}")
 
     for key, value in imports_map["imports"].items():
-        if key == CONTROLLERS_KEY:
+        if key in APP_PREFIXES:
             continue
         if isinstance(value, str) and value.startswith("/static/vendor/") and key not in pins:
             errors.append(f"{key}: vendor import map entry has no lock entry")
+
+    errors.extend(check_app_imports())
 
     if errors:
         for error in errors:

@@ -18,6 +18,9 @@ target/
 *.sqlite
 *.sqlite-*
 
+# Local media storage (runtime data, not source)
+/storage/
+
 # Generated Tailwind output and the project-local CLI
 /assets/static/css/output.css
 /bin/tailwindcss

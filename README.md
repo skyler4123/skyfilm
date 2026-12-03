@@ -12,6 +12,29 @@ Skyfilm is built first for one creator working locally on their own machine:
 free to use, fast to iterate, and focused on validating the end-to-end
 production workflow before taking on external infrastructure or monetization.
 
+### Default organization and user (Init)
+
+On every server start, an idempotent initializer ensures the app has:
+
+- a default organization, `Skyfilm Studio` (slug `skyfilm-studio`)
+- a default user, `user1@example.com` / `12341234`
+- an `owner` membership linking the two
+
+If the records already exist, Init leaves them alone. Every project is created
+in the default organization, and the app acts as the default user. Open
+`/projects` directly; no login is required. See
+[`docs/INIT.md`](docs/INIT.md) for the full contract.
+
+The login page and JWT API remain at `/login` and `/api/auth/*` for future auth
+work, but they are not part of the current app path.
+
+### Pre-release data policy
+
+Skyfilm has not shipped. There is no old data to preserve: delete the local
+SQLite file and restart after schema changes. Do not add backfills or
+compatibility migrations until the first release. Migrations still define the
+schema and still run automatically.
+
 ## Long-term vision: orchestration platform
 
 If the product gains traction, Skyfilm can grow into a broader orchestration
@@ -29,7 +52,8 @@ tool to assemble the final cut.
 Skyfilm is built with [Loco](https://loco.rs) on Rust, with Tera server-side
 rendering, native import maps and Stimulus for the frontend, and SQLite. The
 repository started from Loco's SaaS starter, so it includes a `User` model and
-JWT authentication.
+JWT authentication; the login feature is kept for future auth but is not on the
+current app path.
 
 The current local stage determines the stack:
 
@@ -124,11 +148,21 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 |---|---|
 | `assets/tailwind/input.css` | Tailwind source |
 | `assets/static/css/output.css` | generated CSS, served at `/static/css/output.css`; gitignored |
-| `assets/views/layouts/application.html` | includes the stylesheet link |
+| `assets/views/layouts/application.html` | includes the stylesheet link and theme bootstrap |
+| `assets/static/fonts/` | self-hosted Inter + Plus Jakarta Sans (OFL) |
+| `assets/static/javascript/controllers/darkmode_controller.js` | dark-mode toggle |
+| `assets/views/layouts/_theme_toggle.html` | floating theme button |
 | `Procfile.dev` | dev process list read by `bin/dev` |
 | `bin/dev` | single-terminal process runner |
 | `bin/setup-tailwind` | downloads the standalone Tailwind CLI |
 | `bin/build-css` | minified production build |
+| `DESIGN.md` | design-system policy for translating mockups |
+| `SHELL_FIRST.md` | HTML shell + JSON page contract for dynamic pages |
+| `docs/INIT.md` | default organization/user bootstrap and local-access contract |
+| `mockups/` | design-team mockups and intake notes; never served or scanned |
+| `assets/views/design/kitchen_sink.html` | canonical snippet catalog at `/design` |
+| `assets/views/projects/index.html` | Shell-First projects demo at `/projects` |
+| `tests/styling.rs` | design-token guard |
 
 ### Tailwind source
 
@@ -146,6 +180,117 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 dynamically. This also keeps Tailwind from watching its own `output.css`, which
 would otherwise trigger an endless rebuild loop. If you add Tailwind classes
 anywhere else, add another `@source` line.
+
+### Design tokens
+
+All colors live in `assets/tailwind/input.css`. The `:root` block defines light
+mode and `.dark` overrides it; `@theme inline` exposes them as utilities such as
+`bg-background`, `text-muted-foreground`, `border-line`, `bg-primary`, and
+`text-primary-foreground`.
+
+Use those semantic utilities in templates. Do not write raw palette classes
+(`bg-white`, `text-slate-500`, `border-slate-200`), and do not write `dark:` for
+a semantic color — the variable switches automatically. For transparency, use
+the opacity modifier: `bg-primary/10`, `border-danger/30`.
+
+To rebrand the app, change `--primary` and `--primary-foreground` in both the
+`:root` and `.dark` blocks. To adjust another surface, text, or status color,
+change its token the same way. No template edits are needed. The palette uses
+OKLCH values taken from Tailwind's slate, indigo, emerald, amber, red, and blue
+scales.
+
+#### Fonts
+
+Inter is the body font and Plus Jakarta Sans is the display font. The variable
+WOFF2 files are self-hosted in `assets/static/fonts/` (latin subset, SIL Open
+Font License), declared with `@font-face` in `input.css`, and preloaded in
+`application.html`. Headings use `--font-display` automatically.
+
+#### Dark mode
+
+`application.html` runs a small pre-paint script that reads
+`localStorage["skyfilm-theme"]`, falls back to `prefers-color-scheme`, and adds
+`class="dark"` to `<html>` before the stylesheet paints. The floating button
+(`_theme_toggle.html`) is driven by `darkmode_controller.js`; an explicit
+choice is stored under `skyfilm-theme`, and without one the page follows the
+operating system.
+
+### Working with design mockups
+
+The full policy is [`DESIGN.md`](DESIGN.md). The short version: a mockup is a
+picture of intent, not a source of values. Map its colors to the existing
+semantic tokens, rebuild its controls from the canonical snippets, and do not
+copy its palette, fonts, Tailwind config, or custom CSS.
+
+- Put mockups in `mockups/` at the repo root. Do not put them under
+  `assets/views`; Tailwind scans that directory and Tera could serve them.
+- Browse the canonical snippets at `/design`, served from
+  `assets/views/design/kitchen_sink.html`. New pages copy from there; add a
+  genuinely new repeated pattern there first.
+- `tests/styling.rs` guards the views, app JavaScript, and Rust against raw
+  palette classes, arbitrary colors, `dark:` color overrides, and literal
+  inline colors.
+- Need an avatar or placeholder image? Use the committed sample at
+  `sample/image/sample.png`; `sample/audio/sample.mp3` and
+  `sample/video/sample.mp4` are there for media surfaces too. Do not hotlink an
+  external placeholder service or add a new binary for this.
+
+Before calling a mockup done:
+
+```sh
+./bin/build-css
+cargo test --test styling
+cargo test
+./bin/test-e2e
+```
+
+### Shell-First pages
+
+Dynamic pages use the Shell-First pattern documented in
+[`SHELL_FIRST.md`](SHELL_FIRST.md): **HTML is the shell; JSON is the page.**
+Tera renders the layout, page header, primary action, and skeleton; a Stimulus
+page controller fetches the same route's JSON and composes the content area.
+
+The working demo is `/projects`:
+
+- `GET /projects` — Tera shell and skeleton, no records
+- `GET /projects.json` — local-user, organization-scoped JSON
+- `GET/PATCH/DELETE /projects/{uid}.json` — show, update, delete
+- `POST /projects.json` — create
+- `/login` / `/logout` — HttpOnly JWT cookie
+
+`respond_to` is enabled in every config, and the `Format` extractor picks the
+HTML or JSON branch in one handler. The base page controller is
+`assets/static/javascript/lib/page_controller.js`; helpers live alongside it in
+`assets/static/javascript/lib/`. Generated ts-rs bindings live in
+`assets/static/javascript/types/`.
+
+There is no client cache, `poll()`, JS-rendered chrome, or Turbo. The shell is
+public; the JSON endpoint is the data boundary and scopes every query to the
+resolved user. In the current local stage that user comes from Init, so open
+`/projects` directly; no seed or login is needed. The login page remains at
+`/login` with `user1@example.com` / `12341234` for exercising the future auth
+path. Read [`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file layout,
+i18n dictionary, and definition of done.
+
+### Media files and project folders
+
+Every project owns one root folder (`Files`), created in the same transaction
+as the project. Uploaded images, audio, and video are stored through Loco's
+storage abstraction under the configured local root (`storage/development`,
+`storage/test`, or `storage`); the database keeps the metadata, checksum, MIME
+type, and storage key.
+
+- `GET /projects/{uid}/folder` — folder and paginated files
+- `POST /projects/{uid}/folder/files` — multipart upload, field `file`
+- `GET /files/{uid}` — file metadata
+- `GET /files/{uid}/content` — stored bytes
+- `DELETE /files/{uid}` — metadata and blob
+
+Deleting a project removes its folder, files, and stored blobs. These tables
+are separate from the existing `assets` / `asset_versions` model. Read
+[`docs/MEDIA_FILES.md`](docs/MEDIA_FILES.md) for the schema, storage layout,
+limits, validation rules, and curl examples using `sample/`.
 
 ### Production
 
@@ -167,8 +312,8 @@ JavaScript. If you do enable it, run `./bin/build-css` before
 - Distrobox does not see file changes — add `--poll=500` to the `css` command.
 - Port already in use — `PORT=5151 ./bin/dev`.
 - `bin/dev` exits when one process dies — intentional; the log says which one.
-- `Failed to resolve module specifier` — the import map and the lock disagree;
-  run `./bin/importmap check`.
+- `Failed to resolve module specifier` — an app prefix is missing from the
+  import map, or the map and the lock disagree; run `./bin/importmap check`.
 - A controller does not load — the identifier must match the filename:
   `data-controller="clock"` loads `controllers/clock_controller.js`.
 - `404` under `/static/vendor/` — run `./bin/importmap install` to restore the
@@ -187,8 +332,9 @@ adds behavior to it.
 - `assets/views/layouts/application.html` is the Tera layout. It links the
   stylesheet, emits the import map, and loads `application.js` as a module.
 - `assets/views/layouts/_importmap.html` is pure JSON. It tells the browser how
-  to resolve bare imports (`@hotwired/stimulus`, `dayjs`) and the
-  `controllers/` prefix. It is named `.html` because Tera only loads `*.html`.
+  to resolve bare imports (`@hotwired/stimulus`, `dayjs`) and the app prefixes
+  (`controllers/`, `lib/`). It is named `.html` because Tera only loads
+  `*.html`.
 - `assets/static/javascript/` is the app's own JavaScript, served as-is at
   `/static/javascript/`.
 - `assets/static/vendor/` holds third-party files, served at
@@ -197,6 +343,27 @@ adds behavior to it.
 - `assets/static/javascript/stimulus-loading.js` lazy-loads controllers by
   convention. `data-controller="hello"` loads
   `controllers/hello_controller.js`, with no import map edit.
+
+### Importing app modules
+
+Cross-directory imports use an import-map name, never a relative path:
+
+```js
+import BasePageController from "lib/page_controller.js"
+import { fetchJson } from "lib/api.js"
+```
+
+The `.js` extension is required. A same-directory sibling may use `./`; that is
+the only relative import allowed:
+
+```js
+import { lazyLoadControllersFrom } from "./stimulus-loading.js"
+```
+
+`./bin/importmap check` fails on `../` imports, absolute
+`/static/javascript/...` imports, and `lib/` or `controllers/` imports that
+omit `.js`. See [`docs/IMPORTMAP.md`](docs/IMPORTMAP.md) for the full
+convention, including how to add app folders and vendor packages.
 
 Native import maps are required: Chrome 89+, Firefox 108+, Safari 16.4+. No
 `es-module-shims` polyfill is included.
@@ -265,7 +432,7 @@ Other commands:
 | Command | Purpose |
 |---|---|
 | `./bin/importmap list` | show pinned packages |
-| `./bin/importmap check` | verify files, hashes, and the import map |
+| `./bin/importmap check` | verify pins, hashes, app prefixes, and app imports |
 | `./bin/importmap install` | re-download every pin from the lock |
 | `./bin/importmap unpin dayjs` | remove a pin |
 
@@ -309,9 +476,11 @@ The native `pin` command is preferred because it writes all of that for you.
 | `assets/views/layouts/_importmap.html` | pure JSON import map, updated by `bin/importmap` |
 | `assets/static/javascript/application.js` | starts Stimulus and the controller loader |
 | `assets/static/javascript/stimulus-loading.js` | lazy controller autoloader |
-| `assets/static/javascript/controllers/` | app controllers |
+| `assets/static/javascript/controllers/` | route controllers |
+| `assets/static/javascript/lib/` | shared helpers and the base page controller |
 | `assets/static/vendor/` | committed third-party ESM files |
 | `assets/static/vendor/README.md` | vendored versions and licenses |
+| `docs/IMPORTMAP.md` | import map and app import convention |
 | `bin/importmap` | pin / unpin / install / check / list helper |
 | `config/importmap.lock.json` | pinned versions, sources, and SHA-256 hashes |
 

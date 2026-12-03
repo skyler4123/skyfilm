@@ -2,6 +2,12 @@ use loco_rs::prelude::*;
 
 pub use super::_entities::organizations::{ActiveModel, Column, Entity, Model};
 
+/// Display name of the organization created by Init.
+pub const DEFAULT_NAME: &str = "Skyfilm Studio";
+
+/// Stable slug used to find (or create) the organization created by Init.
+pub const DEFAULT_SLUG: &str = "skyfilm-studio";
+
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
     async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>

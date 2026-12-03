@@ -43,6 +43,31 @@ not, read it directly — it is a normal markdown file.
 3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
    call a model method, and render.
 
+## Stage: pre-release, local single-user
+
+Skyfilm has not been released. There is no installed base and no data to
+preserve across a release. Do not write backfills, compatibility shims, or
+dual-write migrations. Change the schema, delete the local SQLite file, and
+migrate from scratch. Migrations still define the schema and still run
+automatically.
+
+The data model keeps `organizations`, `organization_memberships`, and `users`
+for the long term. Today the server bootstraps one default organization, one
+default user (`user1@example.com` / `12341234`), and an owner membership through
+the **Init** initializer. Init runs on every start, creates only missing
+records, and is a no-op on the second start. Every project belongs to the
+default organization; the default user owns it through membership. Do not add a
+`projects.user_id` column for this.
+
+- App data routes use `LocalUser` from `src/controllers/extractors.rs`. It
+  always resolves the default user and deliberately ignores JWTs and cookies.
+- Keep `/login`, `/logout`, `/api/auth/*`, the login page/controller, and the
+  JWT extractors intact. They are the future auth path; do not delete or
+  "clean them up."
+- `/` redirects to `/projects`; the app has no sign-in gate in this stage.
+- Read `docs/INIT.md` before changing startup, user/organization models, or
+  project ownership.
+
 ## Project constraints
 
 Skyfilm is local-first and single-user. SQLite is the only database; do not
@@ -54,13 +79,82 @@ The frontend is native import maps plus Stimulus — no Node.js, no Ruby, no
 bundler, and no Turbo. Third-party JavaScript is committed under
 `assets/static/vendor/` and tracked in `config/importmap.lock.json`. App
 controllers live in `assets/static/javascript/controllers/` and lazy-load by
-naming convention. Add libraries with `./bin/importmap pin ...`; do not add a
-package manager.
+naming convention. App imports use the import map: `lib/...` and
+`controllers/...` with the `.js` extension; `./sibling.js` is allowed only
+within the same directory. Read `docs/IMPORTMAP.md` before changing imports.
+Add libraries with `./bin/importmap pin ...`; do not add a package manager.
+
+## Media storage
+
+Every project owns exactly one root `Folder`, created by the project model, and
+each `File` row represents one stored blob (image, audio, or video). Files go
+through `ctx.storage` — Loco's Active Storage equivalent — never `std::fs`.
+Deleting a project removes its stored blobs. Keep `files`/`folders` separate
+from the existing `assets`/`asset_versions` tables. Read
+`docs/MEDIA_FILES.md` before changing the schema, routes, or storage config.
+
+## Styling
+
+Colors are defined once in `assets/tailwind/input.css` and exposed as semantic
+utilities. Use `bg-background`, `bg-card`, `text-foreground`,
+`text-muted-foreground`, `border-line`, `bg-primary`,
+`text-primary-foreground`, and the status tokens. Never use raw palette classes
+(`bg-white`, `text-slate-500`, `border-slate-200`) or `dark:` for a semantic
+color — the variable switches automatically. To reskin the app, change the
+tokens, not the templates. Need transparency? Use `bg-primary/10`.
+
+Inter is the body font and Plus Jakarta Sans is the display font; both are
+self-hosted in `assets/static/fonts/` and declared in `input.css`. Dark mode is
+the `.dark` class on `<html>`, controlled by the pre-paint script in
+`application.html` and `darkmode_controller.js`. After editing `input.css`,
+run `./bin/build-css` (or keep `./bin/dev` running).
+
+## Design system and mockups
+
+Read **`DESIGN.md`** before translating any design mockup. A mockup is a
+picture of intent, not a source of values: map its colors to the existing
+tokens, then rebuild its controls from the canonical snippets.
+
+- Put mockups in `mockups/`, never under `assets/views`.
+- `/design` is the kitchen sink at `assets/views/design/kitchen_sink.html`.
+  Copy from it; add a genuinely new repeated pattern there first.
+- Only semantic tokens are allowed. `tests/styling.rs` rejects raw palette
+  classes, arbitrary colors, `dark:` color overrides, and literal inline
+  colors.
+- Keep dark mode as-is: `skyfilm-theme` plus the system fallback.
+- Need an avatar or placeholder image? Use the committed sample at
+  `sample/image/sample.png`; `sample/audio/sample.mp3` and
+  `sample/video/sample.mp4` are there for media surfaces too. Do not hotlink an
+  external placeholder service or add a new binary for this.
+
+## Shell-First pages
+
+Read **`SHELL_FIRST.md`** before building a dynamic page. The rule is: **HTML is
+the shell; JSON is the page.** Tera renders the layout, page header, primary
+action, and skeleton; a Stimulus page controller fetches the same route's JSON
+and composes the content area.
+
+- Use `respond_to` with `Format(respond_to)`; no duplicate `/api` controller.
+- The JSON endpoint is the data boundary. Scope every query by the resolved
+  user; in local mode that is the default user from Init. Never put records in
+  the HTML response.
+- Extend `lib/page_controller.js`; implement `contentHTML()` and escape every
+  value. Use URL templates from data attributes, not `pathname()`.
+- Keep the Skyfilm adaptation: no client cache, no `poll()`, no JS-rendered
+  chrome, no Turbo.
+- The working demo is `/projects`; app routes use `LocalUser`, so no login is
+  needed. The login page and `skyfilm_token` remain for future auth. Generated
+  ts-rs types live in `assets/static/javascript/types/`.
+- Every Shell-First page needs loading, empty, and error states; keep the
+  401/sign-in branch as the future auth fallback. Each page needs request and
+  e2e coverage.
 
 ## Before you call it done
 
 ```sh
 ./bin/importmap check
+./bin/build-css
+cargo test --test styling
 cargo fmt --all
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test

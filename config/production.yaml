@@ -39,6 +39,8 @@ server:
   host: <%= get_env(name="HOST") %>
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
+    limit_payload:
+      body_limit: 100mb
     static:
       enable: true
       must_exist: true
@@ -47,6 +49,11 @@ server:
         uri: "/static"
         path: "assets/static"
       fallback: "assets/static/404.html"
+    # One route, two representations: /projects.json runs the /projects action
+    # with the JSON format selected.
+    respond_to:
+      enable: true
+      extension: true
     # Refuses cross-site form posts (Rails' protect_from_forgery).
     forgery_protection:
       enable: true
@@ -112,6 +119,13 @@ database:
   # Recreating schema when application loaded.  This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_recreate: false
 
+# Local media storage. In production, point this at a persistent volume;
+# losing the directory loses every uploaded attachment even though the
+# database rows survive.
+storage:
+  kind: Local
+  path: <%= get_env(name="STORAGE_PATH", default="storage") %>
+
 # Authentication Configuration
 auth:
   # JWT authentication
@@ -120,4 +134,8 @@ auth:
     # committed to the repository is a secret your users can forge tokens with.
     secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds
-    expiration: 604800 # 7 days
+    expiration: 604800
+    location:
+      - from: Bearer
+      - from: Cookie
+        name: skyfilm_token # 7 days

@@ -1,0 +1,552 @@
+{% extends "layouts/application.html" %}
+
+{% block content %}
+<main class="mx-auto max-w-6xl space-y-10 p-6 md:p-8" data-testid="kitchen-sink">
+  <header class="space-y-3">
+    <p class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Internal catalog</p>
+    <h1 class="text-3xl font-bold text-foreground">Design kitchen sink</h1>
+    <p class="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+      Canonical Skyfilm snippets. Copy from here; do not invent a second button, input, or card.
+      Toggle the theme to check both modes. The policy and token map live in
+      <code class="rounded border border-line bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">DESIGN.md</code>.
+      All values below are example data, not live product data.
+    </p>
+  </header>
+
+  <nav aria-label="Kitchen sink sections" class="flex flex-wrap gap-2">
+    <a href="#tokens" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Tokens</a>
+    <a href="#type" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Typography</a>
+    <a href="#surfaces" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Surfaces</a>
+    <a href="#buttons" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Buttons</a>
+    <a href="#forms" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Forms</a>
+    <a href="#badges" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Badges</a>
+    <a href="#tables" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Tables</a>
+    <a href="#pagination" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Pagination</a>
+    <a href="#states" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">States</a>
+    <a href="#overlay" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Overlay</a>
+    <a href="#dialog" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Dialog</a>
+    <a href="#icons" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Icons</a>
+    <a href="#patterns" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Patterns</a>
+  </nav>
+
+  <section id="tokens" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Tokens</h2>
+      <p class="text-sm text-muted-foreground">Only these colors are allowed. The CSS variable switches in dark mode.</p>
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="h-10 rounded-lg border border-line bg-background"></div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-background</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Page</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="flex h-10 items-center justify-center rounded-lg bg-background">
+          <div class="h-full w-full rounded-lg border border-line bg-card"></div>
+        </div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-card</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Panels</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="h-10 rounded-lg bg-muted"></div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-muted</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Subdued</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="h-10 rounded-lg border-2 border-line"></div>
+        <p class="mt-2 text-xs font-medium text-foreground">border-line</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Borders</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="flex h-10 items-center justify-center rounded-lg bg-muted">
+          <div class="h-full w-full rounded-lg bg-overlay"></div>
+        </div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-overlay</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Scrim</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="flex h-10 items-center justify-center rounded-lg border border-line bg-card text-sm font-medium text-foreground">Aa</div>
+        <p class="mt-2 text-xs font-medium text-foreground">text-foreground</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Primary text</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="flex h-10 items-center justify-center rounded-lg border border-line bg-card text-sm font-medium text-muted-foreground">Aa</div>
+        <p class="mt-2 text-xs font-medium text-foreground">text-muted-foreground</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Secondary text</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="flex h-10 items-center justify-center rounded-lg bg-foreground text-sm font-medium text-background">Aa</div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-foreground + text-background</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Inverse</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="flex h-10 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground">Aa</div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-primary</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Brand</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="h-10 rounded-lg bg-success"></div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-success</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Done</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="h-10 rounded-lg bg-warning"></div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-warning</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Pending</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="h-10 rounded-lg bg-danger"></div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-danger</p>
+        <p class="text-[10px] uppercase text-muted-foreground">Failed</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-3">
+        <div class="h-10 rounded-lg bg-info"></div>
+        <p class="mt-2 text-xs font-medium text-foreground">bg-info</p>
+        <p class="text-[10px] uppercase text-muted-foreground">In progress</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="type" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Typography</h2>
+      <p class="text-sm text-muted-foreground">Inter for body; Plus Jakarta Sans is applied to headings by the base styles.</p>
+    </div>
+
+    <div class="space-y-4 rounded-xl border border-line bg-card p-6">
+      <h3 class="text-2xl font-bold text-foreground">Page title</h3>
+      <h4 class="text-lg font-bold text-foreground">Section title</h4>
+      <p class="max-w-2xl text-sm leading-relaxed text-foreground">Body copy uses Inter and the primary text token. Keep lines readable and avoid shrinking text to fit a table.</p>
+      <p class="max-w-2xl text-sm text-muted-foreground">Secondary copy uses the muted foreground token for labels, hints, and supporting detail.</p>
+      <p class="text-[10px] font-bold uppercase text-muted-foreground">Dense metadata label</p>
+      <p class="text-xs text-muted-foreground">Helper text explains an input without competing with it.</p>
+      <p class="text-xs text-danger">Error text names the problem and the fix.</p>
+    </div>
+  </section>
+
+  <section id="surfaces" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Surfaces and grouping</h2>
+      <p class="text-sm text-muted-foreground">Every logical group gets a border or a distinct background.</p>
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="rounded-xl border border-line bg-card p-4" data-testid="kitchen-sink-card">
+        <p class="text-[10px] font-bold uppercase text-muted-foreground">Card</p>
+        <p class="mt-2 text-sm text-foreground">Panels, cards, sidebars, inputs, dropdowns, and modals use `bg-card` with a line border.</p>
+      </div>
+      <div class="rounded-xl border border-line bg-muted p-4">
+        <p class="text-[10px] font-bold uppercase text-muted-foreground">Muted block</p>
+        <p class="mt-2 text-sm text-foreground">Use `bg-muted` for subdued blocks, table headers, chips, and hover fills.</p>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-4">
+        <p class="text-[10px] uppercase text-muted-foreground">Shots in review</p>
+        <p class="text-2xl font-black text-foreground">12</p>
+        <p class="mt-1 text-xs text-muted-foreground">Example data, not a live value.</p>
+      </div>
+      <aside class="rounded-xl border border-line bg-card p-4" aria-label="Example production navigation">
+        <p class="text-[10px] font-bold uppercase text-muted-foreground">Production</p>
+        <nav class="mt-3 space-y-1">
+          <a href="#surfaces" class="flex cursor-pointer items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Shots</a>
+          <a href="#surfaces" class="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Assets</a>
+          <a href="#surfaces" class="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Camera presets</a>
+        </nav>
+      </aside>
+    </div>
+  </section>
+
+  <section id="buttons" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Buttons and links</h2>
+      <p class="text-sm text-muted-foreground">One primary action per view. Everything else is secondary, danger, or a link.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-6">
+      <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="kitchen-sink-primary">
+        Primary action
+      </button>
+      <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        Secondary
+      </button>
+      <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger/20 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger">
+        Delete shot
+      </button>
+      <button type="button" disabled class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
+        Disabled
+      </button>
+      <a href="#buttons" class="cursor-pointer text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Text link</a>
+    </div>
+  </section>
+
+  <section id="forms" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Forms</h2>
+      <p class="text-sm text-muted-foreground">Every input gets a label. Help and error text are part of the field, not an afterthought.</p>
+    </div>
+
+    <form class="grid gap-4 rounded-xl border border-line bg-card p-6 md:grid-cols-2">
+      <div class="space-y-1.5">
+        <label for="sink-shot-title" class="text-sm font-medium text-foreground">Shot title</label>
+        <input
+          id="sink-shot-title"
+          type="text"
+          placeholder="e.g. Rooftop at dusk"
+          aria-describedby="sink-shot-title-help"
+          class="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
+        >
+        <p id="sink-shot-title-help" class="text-xs text-muted-foreground">Use the title the director will recognize on set.</p>
+      </div>
+      <div class="space-y-1.5">
+        <label for="sink-shot-status" class="text-sm font-medium text-foreground">Status</label>
+        <select id="sink-shot-status" class="w-full cursor-pointer rounded-lg border border-line bg-card py-2 pl-3 pr-10 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary">
+          <option>Draft</option>
+          <option>In review</option>
+          <option>Approved</option>
+        </select>
+      </div>
+      <div class="space-y-1.5 md:col-span-2">
+        <label for="sink-shot-notes" class="text-sm font-medium text-foreground">Direction notes</label>
+        <textarea
+          id="sink-shot-notes"
+          rows="3"
+          placeholder="Camera movement, lens, mood, and prompt direction"
+          class="min-h-24 w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
+        ></textarea>
+      </div>
+      <div class="space-y-1.5">
+        <span class="text-sm font-medium text-foreground">Options</span>
+        <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-foreground">
+          <input type="checkbox" class="size-4 cursor-pointer accent-primary">
+          <span>Include in render queue</span>
+        </label>
+      </div>
+      <div class="space-y-1.5">
+        <label for="sink-shot-slug" class="text-sm font-medium text-foreground">Slug</label>
+        <input
+          id="sink-shot-slug"
+          type="text"
+          value="rooftop at dusk"
+          aria-invalid="true"
+          aria-describedby="sink-shot-slug-error"
+          class="w-full rounded-lg border border-danger bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-danger"
+        >
+        <p id="sink-shot-slug-error" class="text-xs text-danger">Use lowercase letters, numbers, and hyphens only.</p>
+      </div>
+      <div class="flex justify-end gap-3 md:col-span-2">
+        <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          Cancel
+        </button>
+        <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          Save shot
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section id="badges" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Status badges</h2>
+      <p class="text-sm text-muted-foreground">One primary accent; status colors carry meaning only.</p>
+    </div>
+
+    <div class="flex flex-wrap gap-3 rounded-xl border border-line bg-card p-6">
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-line bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+        <span class="h-1.5 w-1.5 rounded-full bg-muted-foreground"></span>
+        Queued
+      </span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
+        <span class="h-1.5 w-1.5 rounded-full bg-success"></span>
+        Rendered
+      </span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
+        <span class="h-1.5 w-1.5 rounded-full bg-warning"></span>
+        Needs review
+      </span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-danger/20 bg-danger/10 px-2.5 py-1 text-xs font-medium text-danger">
+        <span class="h-1.5 w-1.5 rounded-full bg-danger"></span>
+        Failed
+      </span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-info/20 bg-info/10 px-2.5 py-1 text-xs font-medium text-info">
+        <span class="h-1.5 w-1.5 rounded-full bg-info"></span>
+        In progress
+      </span>
+    </div>
+  </section>
+
+  <section id="tables" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Tables</h2>
+      <p class="text-sm text-muted-foreground">Scroll the table on narrow screens, or render the same rows as cards.</p>
+    </div>
+
+    <div class="overflow-x-auto rounded-xl border border-line bg-card">
+      <table class="w-full table-auto border-collapse">
+        <caption class="sr-only">Example shot list</caption>
+        <thead class="border-b border-line bg-muted text-sm text-muted-foreground">
+          <tr>
+            <th scope="col" class="whitespace-nowrap px-6 py-4 text-left font-medium">Shot</th>
+            <th scope="col" class="whitespace-nowrap px-6 py-4 text-left font-medium">Title</th>
+            <th scope="col" class="whitespace-nowrap px-6 py-4 text-left font-medium">Framing</th>
+            <th scope="col" class="whitespace-nowrap px-6 py-4 text-left font-medium">Duration</th>
+            <th scope="col" class="whitespace-nowrap px-6 py-4 text-left font-medium">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          <tr class="transition-colors hover:bg-muted">
+            <td class="px-6 py-4 text-sm text-foreground">01</td>
+            <td class="px-6 py-4 text-sm text-foreground">Rooftop at dusk</td>
+            <td class="px-6 py-4 text-sm text-foreground">Wide</td>
+            <td class="px-6 py-4 text-sm text-foreground">4s</td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
+                <span class="h-1.5 w-1.5 rounded-full bg-success"></span>
+                Rendered
+              </span>
+            </td>
+          </tr>
+          <tr class="transition-colors hover:bg-muted">
+            <td class="px-6 py-4 text-sm text-foreground">02</td>
+            <td class="px-6 py-4 text-sm text-foreground">Kitchen argument</td>
+            <td class="px-6 py-4 text-sm text-foreground">Close</td>
+            <td class="px-6 py-4 text-sm text-foreground">6s</td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
+                <span class="h-1.5 w-1.5 rounded-full bg-warning"></span>
+                Needs review
+              </span>
+            </td>
+          </tr>
+          <tr class="transition-colors hover:bg-muted">
+            <td class="px-6 py-4 text-sm text-foreground">03</td>
+            <td class="px-6 py-4 text-sm text-foreground">Alley chase</td>
+            <td class="px-6 py-4 text-sm text-foreground">Tracking</td>
+            <td class="px-6 py-4 text-sm text-foreground">3s</td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-danger/20 bg-danger/10 px-2.5 py-1 text-xs font-medium text-danger">
+                <span class="h-1.5 w-1.5 rounded-full bg-danger"></span>
+                Failed
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="pagination" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Pagination</h2>
+      <p class="text-sm text-muted-foreground">The footer sits under the table inside the same card. Disable the edge buttons.</p>
+    </div>
+
+    <div class="rounded-xl border border-line bg-card">
+      <div class="flex flex-col gap-3 px-6 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <span>Total: 42 · Page 1 / 3</span>
+        <div class="flex gap-2">
+          <button type="button" disabled class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
+            Previous
+          </button>
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="states" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Empty, loading, and error</h2>
+      <p class="text-sm text-muted-foreground">These are part of the page, not a placeholder to clean up later.</p>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+      <div class="rounded-xl border border-line bg-card p-4">
+        <p class="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Empty</p>
+        <div class="flex flex-col items-center justify-center py-8 text-center text-muted-foreground" data-testid="kitchen-sink-empty">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mb-1 size-8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H6.911a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661Z" />
+          </svg>
+          <p class="text-xs">No shots yet</p>
+          <button type="button" class="mt-4 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            Create the first shot
+          </button>
+        </div>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-4">
+        <p class="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Loading</p>
+        <div class="space-y-3 py-4" role="status" aria-label="Loading shots">
+          <div class="h-4 w-1/3 rounded bg-muted animate-pulse"></div>
+          <div class="h-3 w-full rounded bg-muted animate-pulse"></div>
+          <div class="h-3 w-5/6 rounded bg-muted animate-pulse"></div>
+          <div class="h-3 w-2/3 rounded bg-muted animate-pulse"></div>
+        </div>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-4">
+        <p class="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Sign in required</p>
+        <div class="flex flex-col items-center justify-center gap-3 py-6 text-center">
+          <p class="text-sm font-medium text-foreground">Sign in to see projects</p>
+          <p class="max-w-xs text-xs text-muted-foreground">This page loads its records from a protected JSON endpoint.</p>
+          <a href="/login?return_to=/projects" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            Sign in
+          </a>
+        </div>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-4">
+        <p class="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Error</p>
+        <div class="flex items-start gap-3 rounded-xl border border-danger/20 bg-danger/10 p-4 text-danger" role="alert">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 shrink-0" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+          </svg>
+          <div>
+            <p class="text-sm font-medium">Could not load shots</p>
+            <p class="mt-1 text-xs text-danger/80">Check the render service and try again.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="overlay" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Overlay and inverse surfaces</h2>
+      <p class="text-sm text-muted-foreground">The scrim uses `bg-overlay`; inverse surfaces flip foreground and background.</p>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div class="relative overflow-hidden rounded-xl border border-line bg-muted p-4">
+        <div class="absolute inset-0 bg-overlay" aria-hidden="true"></div>
+        <p class="relative mb-3 text-xs font-medium text-overlay-foreground">Modal scrim: bg-overlay</p>
+        <div class="relative mx-auto max-w-md rounded-xl border border-line bg-card">
+          <div class="border-b border-line p-6">
+            <h3 class="text-lg font-bold text-foreground">Delete shot?</h3>
+          </div>
+          <div class="space-y-2 p-6">
+            <p class="text-sm text-muted-foreground">This removes the shot and its render history. This cannot be undone.</p>
+          </div>
+          <div class="flex justify-end gap-3 border-t border-line p-6">
+            <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              Cancel
+            </button>
+            <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger/20 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger">
+              Delete
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-5 rounded-xl border border-line bg-card p-6">
+        <div class="space-y-2">
+          <p class="text-[10px] font-bold uppercase text-muted-foreground">Inverse surface</p>
+          <div class="inline-flex items-center gap-2 rounded-lg bg-foreground px-3 py-2 text-sm text-background shadow-lg">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+            </svg>
+            Shot saved
+          </div>
+        </div>
+        <div class="space-y-2">
+          <p class="text-[10px] font-bold uppercase text-muted-foreground">Text on overlay</p>
+          <div class="rounded-lg bg-overlay p-3 text-sm text-overlay-foreground">Preview overlay text</div>
+        </div>
+        <p class="text-xs text-muted-foreground">Use the inverse surface for tooltips, neutral toasts, and dark floating actions. Use the modal shell only when the page truly blocks other work.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="dialog" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Native dialog</h2>
+      <p class="text-sm text-muted-foreground">Tera renders the shell; Stimulus calls `showModal()`. The backdrop uses `bg-overlay`.</p>
+    </div>
+
+    <div class="rounded-xl border border-line bg-card p-6">
+      <dialog open class="w-full max-w-md rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay">
+        <div class="border-b border-line p-6">
+          <h3 class="text-lg font-bold text-foreground">Edit project</h3>
+        </div>
+        <div class="space-y-4 p-6">
+          <div class="space-y-1.5">
+            <label for="sink-dialog-name" class="text-sm font-medium text-foreground">Name</label>
+            <input id="sink-dialog-name" type="text" value="Apollo" class="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary">
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 border-t border-line p-6">
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            Cancel
+          </button>
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            Save
+          </button>
+        </div>
+      </dialog>
+    </div>
+  </section>
+
+  <section id="icons" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Icons</h2>
+      <p class="text-sm text-muted-foreground">Inline Heroicons. Color follows `currentColor`; size with `size-*`.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-card p-6 text-foreground">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+      </svg>
+      <button type="button" aria-label="Add shot" class="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+      </button>
+      <p class="text-xs text-muted-foreground">Icon-only buttons still need an accessible name and the secondary-button classes.</p>
+    </div>
+  </section>
+
+  <section id="patterns" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Page header and filters</h2>
+      <p class="text-sm text-muted-foreground">A repeated pattern: one title, one primary action, and filters that stack on mobile.</p>
+    </div>
+
+    <div class="space-y-6 rounded-xl border border-line bg-card p-6">
+      <header class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div class="space-y-1">
+          <h3 class="text-2xl font-bold text-foreground">Shots</h3>
+          <p class="text-sm text-muted-foreground">Direct, iterate, and approve every shot in the film.</p>
+        </div>
+        <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          New shot
+        </button>
+      </header>
+
+      <div class="flex flex-col gap-3 border-t border-line pt-6 md:flex-row md:items-end">
+        <div class="space-y-1.5 md:w-56">
+          <label for="sink-filter-status" class="text-sm font-medium text-foreground">Status</label>
+          <select id="sink-filter-status" class="w-full cursor-pointer rounded-lg border border-line bg-card py-2 pl-3 pr-10 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary">
+            <option>All statuses</option>
+            <option>Draft</option>
+            <option>In review</option>
+            <option>Approved</option>
+          </select>
+        </div>
+        <div class="space-y-1.5 md:flex-1">
+          <label for="sink-filter-search" class="text-sm font-medium text-foreground">Search</label>
+          <input
+            id="sink-filter-search"
+            type="search"
+            placeholder="Search shots"
+            class="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
+          >
+        </div>
+        <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          Reset
+        </button>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

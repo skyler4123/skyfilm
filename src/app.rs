@@ -18,11 +18,11 @@ use crate::{
     controllers, initializers,
     models::_entities::{
         action_usage_events, asset_versions, asset_versions_shot_versions_link, assets,
-        assets_shots_link, camera_preset_versions, camera_presets, organization_memberships,
-        organizations, production_events, projects, prompt_preset_versions, prompt_presets,
-        render_adapter_configs, scenes, script_elements, shot_version_outputs,
-        shot_version_outputs_shot_versions_link, shot_versions, shots, shots_script_elements_link,
-        storage_usage_snapshots, users,
+        assets_shots_link, camera_preset_versions, camera_presets, files, folders,
+        organization_memberships, organizations, production_events, projects,
+        prompt_preset_versions, prompt_presets, render_adapter_configs, scenes, script_elements,
+        shot_version_outputs, shot_version_outputs_shot_versions_link, shot_versions, shots,
+        shots_script_elements_link, storage_usage_snapshots, users,
     },
     tasks,
     workers::downloader::DownloadWorker,
@@ -54,15 +54,20 @@ impl Hooks for App {
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-        Ok(vec![Box::new(
-            initializers::view_engine::ViewEngineInitializer,
-        )])
+        Ok(vec![
+            Box::new(initializers::init::InitInitializer),
+            Box::new(initializers::view_engine::ViewEngineInitializer),
+        ])
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::auth::routes())
+            .add_route(controllers::design::routes())
+            .add_route(controllers::files::routes())
             .add_route(controllers::page::routes())
+            .add_route(controllers::projects::routes())
+            .add_route(controllers::session::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(DownloadWorker::build(ctx)).await?;
@@ -83,6 +88,8 @@ impl Hooks for App {
         truncate_table(&ctx.db, shot_version_outputs_shot_versions_link::Entity).await?;
         truncate_table(&ctx.db, asset_versions_shot_versions_link::Entity).await?;
         truncate_table(&ctx.db, assets_shots_link::Entity).await?;
+        truncate_table(&ctx.db, files::Entity).await?;
+        truncate_table(&ctx.db, folders::Entity).await?;
         truncate_table(&ctx.db, shots_script_elements_link::Entity).await?;
         truncate_table(&ctx.db, shot_version_outputs::Entity).await?;
         truncate_table(&ctx.db, shot_versions::Entity).await?;

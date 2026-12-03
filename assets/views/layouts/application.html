@@ -1,9 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ locale | default(value="en") }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Skyfilm</title>
+
+  <link rel="preload" href="/static/fonts/inter-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+
+  <script>
+    // Apply the saved theme before first paint to avoid a light flash.
+    (() => {
+      const key = "skyfilm-theme"
+      let theme = null
+      try {
+        theme = localStorage.getItem(key)
+      } catch (_) {}
+      if (theme !== "light" && theme !== "dark") {
+        theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+      }
+      document.documentElement.classList.toggle("dark", theme === "dark")
+    })()
+  </script>
+
   <link rel="stylesheet" href="/static/css/output.css">
 
   <script type="importmap">
@@ -11,7 +31,17 @@
   </script>
   <script type="module" src="/static/javascript/application.js"></script>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900">
+<body class="min-h-screen bg-background font-sans text-foreground antialiased">
+  <noscript>
+    <p class="border-b border-warning/20 bg-warning/10 px-4 py-2 text-center text-sm text-warning">
+      {{ t(key="javascript-required", lang="en-US") }}
+    </p>
+  </noscript>
+
   {% block content %}{% endblock %}
+
+  <div id="toast-root" class="pointer-events-none fixed bottom-20 right-4 z-50 flex flex-col gap-2" aria-live="polite" aria-atomic="true"></div>
+
+  {% include "layouts/_theme_toggle.html" %}
 </body>
 </html>
