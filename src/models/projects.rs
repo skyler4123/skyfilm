@@ -46,7 +46,7 @@ impl ActiveModelBehavior for ActiveModel {
 
     /// Create the project's root folder as part of the same insert.
     ///
-    /// SeaORM runs this inside the transaction used by `create_for_user`, so
+    /// `SeaORM` runs this inside the transaction used by `create_for_user`, so
     /// a project can never commit without its folder. The unique index on
     /// `folders.project_id` backs the same invariant in the database.
     async fn after_save<C>(model: Model, db: &C, insert: bool) -> std::result::Result<Model, DbErr>

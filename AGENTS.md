@@ -122,6 +122,10 @@ tokens, then rebuild its controls from the canonical snippets.
   classes, arbitrary colors, `dark:` color overrides, and literal inline
   colors.
 - Keep dark mode as-is: `skyfilm-theme` plus the system fallback.
+- Need an avatar or placeholder image? Use the committed sample at
+  `sample/image/sample.png`; `sample/audio/sample.mp3` and
+  `sample/video/sample.mp4` are there for media surfaces too. Do not hotlink an
+  external placeholder service or add a new binary for this.
 
 ## Shell-First pages
 

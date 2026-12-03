@@ -230,6 +230,10 @@ copy its palette, fonts, Tailwind config, or custom CSS.
 - `tests/styling.rs` guards the views, app JavaScript, and Rust against raw
   palette classes, arbitrary colors, `dark:` color overrides, and literal
   inline colors.
+- Need an avatar or placeholder image? Use the committed sample at
+  `sample/image/sample.png`; `sample/audio/sample.mp3` and
+  `sample/video/sample.mp4` are there for media surfaces too. Do not hotlink an
+  external placeholder service or add a new binary for this.
 
 Before calling a mockup done:
 

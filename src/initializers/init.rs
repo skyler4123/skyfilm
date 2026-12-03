@@ -37,61 +37,59 @@ impl Initializer for InitInitializer {
 pub async fn ensure_defaults(db: &DatabaseConnection) -> Result<()> {
     let txn = db.begin().await?;
 
-    let organization = match organizations::Entity::find()
+    let organization = if let Some(organization) = organizations::Entity::find()
         .filter(organizations::Column::Slug.eq(organizations::DEFAULT_SLUG))
         .one(&txn)
         .await?
     {
-        Some(organization) => organization,
-        None => {
-            let organization = organizations::ActiveModel {
-                name: ActiveValue::Set(organizations::DEFAULT_NAME.to_string()),
-                slug: ActiveValue::Set(organizations::DEFAULT_SLUG.to_string()),
-                plan_tier: ActiveValue::Set("free".to_string()),
-                status: ActiveValue::Set("active".to_string()),
-                ..Default::default()
-            }
-            .insert(&txn)
-            .await?;
-            info!(
-                organization = organizations::DEFAULT_SLUG,
-                "created default organization"
-            );
-            organization
+        organization
+    } else {
+        let organization = organizations::ActiveModel {
+            name: ActiveValue::Set(organizations::DEFAULT_NAME.to_string()),
+            slug: ActiveValue::Set(organizations::DEFAULT_SLUG.to_string()),
+            plan_tier: ActiveValue::Set("free".to_string()),
+            status: ActiveValue::Set("active".to_string()),
+            ..Default::default()
         }
+        .insert(&txn)
+        .await?;
+        info!(
+            organization = organizations::DEFAULT_SLUG,
+            "created default organization"
+        );
+        organization
     };
 
-    let user = match users::Entity::find()
+    let user = if let Some(user) = users::Entity::find()
         .filter(users::Column::Email.eq(users::DEFAULT_EMAIL))
         .one(&txn)
         .await?
     {
-        Some(user) => user,
-        None => {
-            let password = hash::hash_password(users::DEFAULT_PASSWORD)?;
-            let user = users::ActiveModel {
-                email: ActiveValue::Set(users::DEFAULT_EMAIL.to_string()),
-                password: ActiveValue::Set(password),
-                name: ActiveValue::Set(users::DEFAULT_NAME.to_string()),
-                ..Default::default()
-            }
-            .insert(&txn)
-            .await?;
-
-            // `before_save` generates a random pid/api_key on insert. The local
-            // default has a stable identity so fixtures and tests can rely on
-            // it and so a deleted/recreated database behaves the same way.
-            let user = users::ActiveModel {
-                pid: ActiveValue::Set(users::DEFAULT_PID),
-                api_key: ActiveValue::Set(users::DEFAULT_API_KEY.to_string()),
-                ..user.into_active_model()
-            }
-            .update(&txn)
-            .await?;
-
-            info!(user = users::DEFAULT_EMAIL, "created default user");
-            user
+        user
+    } else {
+        let password = hash::hash_password(users::DEFAULT_PASSWORD)?;
+        let user = users::ActiveModel {
+            email: ActiveValue::Set(users::DEFAULT_EMAIL.to_string()),
+            password: ActiveValue::Set(password),
+            name: ActiveValue::Set(users::DEFAULT_NAME.to_string()),
+            ..Default::default()
         }
+        .insert(&txn)
+        .await?;
+
+        // `before_save` generates a random pid/api_key on insert. The local
+        // default has a stable identity so fixtures and tests can rely on
+        // it and so a deleted/recreated database behaves the same way.
+        let user = users::ActiveModel {
+            pid: ActiveValue::Set(users::DEFAULT_PID),
+            api_key: ActiveValue::Set(users::DEFAULT_API_KEY.to_string()),
+            ..user.into_active_model()
+        }
+        .update(&txn)
+        .await?;
+
+        info!(user = users::DEFAULT_EMAIL, "created default user");
+        user
     };
 
     if organization_memberships::Entity::find()
