@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use loco_rs::prelude::*;
@@ -21,12 +22,160 @@ pub struct ProjectParams {
     pub status: Option<String>,
 }
 
+/// The list query for the Shell-First projects page.
+#[derive(Debug, Default, Deserialize)]
+pub struct ProjectsListQuery {
+    #[serde(flatten)]
+    pub pagination: query::PaginationQuery,
+    /// `all` (or omitted), `draft`, `active`, or `archived`.
+    pub status: Option<String>,
+    /// Case-insensitive name/logline search.
+    pub q: Option<String>,
+    /// `recent` (default), `name`, or `shots`.
+    pub sort: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ProjectSort {
+    Recent,
+    Name,
+    Shots,
+}
+
+impl ProjectsListQuery {
+    fn status_filter(&self) -> Result<Option<&'static str>, ModelError> {
+        match self.status.as_deref() {
+            None | Some("all") => Ok(None),
+            Some("draft") => Ok(Some("draft")),
+            Some("active") => Ok(Some("active")),
+            Some("archived") => Ok(Some("archived")),
+            Some(_) => Err(crate::models::field_error("status", "invalid")),
+        }
+    }
+
+    fn sort(&self) -> Result<ProjectSort, ModelError> {
+        match self.sort.as_deref() {
+            None | Some("recent") => Ok(ProjectSort::Recent),
+            Some("name") => Ok(ProjectSort::Name),
+            Some("shots") => Ok(ProjectSort::Shots),
+            Some(_) => Err(crate::models::field_error("sort", "invalid")),
+        }
+    }
+
+    fn page(&self) -> u64 {
+        self.pagination.page.max(1)
+    }
+
+    fn page_size(&self) -> u64 {
+        self.pagination.page_size.clamp(1, 100)
+    }
+}
+
+/// A project plus the aggregate numbers rendered on its card.
+#[derive(Debug)]
+pub struct ProjectWithCounts {
+    pub project: Model,
+    pub scene_count: u64,
+    pub shot_count: u64,
+    pub completed_shot_count: u64,
+}
+
+/// Per-status totals for the filter tabs. Always scoped to the current user,
+/// and deliberately independent of the active search/filter.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ProjectStatusCounts {
+    pub all: u64,
+    pub draft: u64,
+    pub active: u64,
+    pub archived: u64,
+}
+
+/// One page of project cards plus the tab counts.
+#[derive(Debug)]
+pub struct ProjectListResult {
+    pub items: Vec<ProjectWithCounts>,
+    pub counts: ProjectStatusCounts,
+    pub meta: PagerMeta,
+}
+
 fn validate_status(status: &str) -> Result<(), ModelError> {
     if matches!(status, "draft" | "active" | "archived") {
         Ok(())
     } else {
         Err(crate::models::field_error("status", "invalid"))
     }
+}
+
+async fn status_counts(
+    db: &DatabaseConnection,
+    condition: Condition,
+) -> ModelResult<ProjectStatusCounts> {
+    let rows = Entity::find()
+        .select_only()
+        .column(Column::Status)
+        .column_as(Column::Id.count(), "count")
+        .filter(condition)
+        .group_by(Column::Status)
+        .into_tuple::<(String, i64)>()
+        .all(db)
+        .await?;
+
+    let mut counts = ProjectStatusCounts::default();
+    for (status, count) in rows {
+        let count = count.max(0) as u64;
+        counts.all += count;
+        match status.as_str() {
+            "draft" => counts.draft = count,
+            "active" => counts.active = count,
+            "archived" => counts.archived = count,
+            _ => {}
+        }
+    }
+    Ok(counts)
+}
+
+async fn scene_counts(
+    db: &DatabaseConnection,
+    project_ids: &[i64],
+) -> ModelResult<HashMap<i64, u64>> {
+    let rows = super::scenes::Entity::find()
+        .select_only()
+        .column(super::scenes::Column::ProjectId)
+        .column_as(super::scenes::Column::Id.count(), "count")
+        .filter(super::scenes::Column::ProjectId.is_in(project_ids.to_vec()))
+        .group_by(super::scenes::Column::ProjectId)
+        .into_tuple::<(i64, i64)>()
+        .all(db)
+        .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|(project_id, count)| (project_id, count.max(0) as u64))
+        .collect())
+}
+
+/// Count all shots and the shots with a selected active version.
+async fn shot_counts(
+    db: &DatabaseConnection,
+    project_ids: &[i64],
+) -> ModelResult<HashMap<i64, (u64, u64)>> {
+    let rows = super::shots::Entity::find()
+        .select_only()
+        .column(super::shots::Column::ProjectId)
+        .column_as(super::shots::Column::Id.count(), "total")
+        .column_as(super::shots::Column::ActiveVersionId.count(), "completed")
+        .filter(super::shots::Column::ProjectId.is_in(project_ids.to_vec()))
+        .group_by(super::shots::Column::ProjectId)
+        .into_tuple::<(i64, i64, i64)>()
+        .all(db)
+        .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|(project_id, total, completed)| {
+            (project_id, (total.max(0) as u64, completed.max(0) as u64))
+        })
+        .collect())
 }
 
 #[async_trait::async_trait]
@@ -76,15 +225,25 @@ impl Model {
         model.ok_or(ModelError::EntityNotFound)
     }
 
-    /// A page of projects owned by organizations the user belongs to.
+    /// A page of project cards owned by organizations the user belongs to.
+    ///
+    /// Counts are aggregated in bulk, not per project. The result is sorted and
+    /// sliced in Rust so the shot-count sort can use the same aggregates. This
+    /// is intentional for the local single-user stage; the list is small.
     ///
     /// # Errors
-    /// Returns a database error when the query fails.
+    /// Returns a validation error for an invalid status/sort, or a database
+    /// error when a query fails.
     pub async fn list_for_user(
         db: &DatabaseConnection,
         user: &super::users::Model,
-        pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<Self>> {
+        list_query: &ProjectsListQuery,
+    ) -> ModelResult<ProjectListResult> {
+        let status_filter = list_query.status_filter()?;
+        let sort = list_query.sort()?;
+        let page = list_query.page();
+        let page_size = list_query.page_size();
+
         let organization_ids = super::organization_memberships::Entity::find()
             .filter(super::organization_memberships::Column::UserId.eq(user.id))
             .all(db)
@@ -94,25 +253,111 @@ impl Model {
             .collect::<Vec<_>>();
 
         if organization_ids.is_empty() {
-            return Ok(query::PageResponse {
-                page: Vec::new(),
+            return Ok(ProjectListResult {
+                items: Vec::new(),
+                counts: ProjectStatusCounts::default(),
                 meta: PagerMeta {
-                    page: pagination.page,
-                    page_size: pagination.page_size.max(1),
+                    page,
+                    page_size,
                     total_pages: 0,
                     total_items: 0,
                 },
             });
         }
 
-        let condition = Condition::all().add(Column::OrganizationId.is_in(organization_ids));
-        query::paginate(
-            db,
-            Entity::find().order_by_desc(Column::UpdatedAt),
-            Some(condition),
-            pagination,
-        )
-        .await
+        let base_condition = Condition::all().add(Column::OrganizationId.is_in(organization_ids));
+        let counts = status_counts(db, base_condition.clone()).await?;
+
+        let mut condition = base_condition;
+        if let Some(status) = status_filter {
+            condition = condition.add(Column::Status.eq(status));
+        }
+        if let Some(search) = list_query
+            .q
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            condition = condition.add(
+                Condition::any()
+                    .add(Column::Name.contains(search))
+                    .add(Column::Logline.contains(search)),
+            );
+        }
+
+        let projects = Entity::find()
+            .filter(condition)
+            .order_by_desc(Column::UpdatedAt)
+            .order_by_asc(Column::Name)
+            .all(db)
+            .await?;
+
+        if projects.is_empty() {
+            return Ok(ProjectListResult {
+                items: Vec::new(),
+                counts,
+                meta: PagerMeta {
+                    page,
+                    page_size,
+                    total_pages: 0,
+                    total_items: 0,
+                },
+            });
+        }
+
+        let project_ids = projects
+            .iter()
+            .map(|project| project.id)
+            .collect::<Vec<_>>();
+        let scene_counts = scene_counts(db, &project_ids).await?;
+        let shot_counts = shot_counts(db, &project_ids).await?;
+
+        let mut items = projects
+            .into_iter()
+            .map(|project| {
+                let (shot_count, completed_shot_count) =
+                    shot_counts.get(&project.id).copied().unwrap_or((0, 0));
+                ProjectWithCounts {
+                    scene_count: scene_counts.get(&project.id).copied().unwrap_or(0),
+                    shot_count,
+                    completed_shot_count,
+                    project,
+                }
+            })
+            .collect::<Vec<_>>();
+
+        if sort == ProjectSort::Name {
+            items.sort_by_cached_key(|item| item.project.name.to_lowercase());
+        } else if sort == ProjectSort::Shots {
+            items.sort_by(|a, b| {
+                b.shot_count.cmp(&a.shot_count).then_with(|| {
+                    a.project
+                        .name
+                        .to_lowercase()
+                        .cmp(&b.project.name.to_lowercase())
+                })
+            });
+        }
+
+        let total_items = items.len() as u64;
+        let total_pages = total_items.div_ceil(page_size);
+        let start = (page - 1).saturating_mul(page_size) as usize;
+        let items = items
+            .into_iter()
+            .skip(start)
+            .take(page_size as usize)
+            .collect::<Vec<_>>();
+
+        Ok(ProjectListResult {
+            items,
+            counts,
+            meta: PagerMeta {
+                page,
+                page_size,
+                total_pages,
+                total_items,
+            },
+        })
     }
 
     /// Finds one project only when the user belongs to its organization.

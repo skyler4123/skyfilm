@@ -248,13 +248,14 @@ cargo test
 
 Dynamic pages use the Shell-First pattern documented in
 [`SHELL_FIRST.md`](SHELL_FIRST.md): **HTML is the shell; JSON is the page.**
-Tera renders the layout, page header, primary action, and skeleton; a Stimulus
-page controller fetches the same route's JSON and composes the content area.
+Tera renders the layout, page header, primary action, filter toolbar, and
+skeleton; a Stimulus page controller fetches the same route's JSON and composes
+the content area.
 
 The working demo is `/projects`:
 
-- `GET /projects` — Tera shell and skeleton, no records
-- `GET /projects.json` — local-user, organization-scoped JSON
+- `GET /projects` — Tera shell, project card skeleton, no records
+- `GET /projects.json` — local-user, organization-scoped cards and counts; accepts `status`, `q`, and `sort`
 - `GET/PATCH/DELETE /projects/{uid}.json` — show, update, delete
 - `POST /projects.json` — create
 - `/login` / `/logout` — HttpOnly JWT cookie

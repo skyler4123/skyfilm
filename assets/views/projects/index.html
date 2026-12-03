@@ -1,114 +1,252 @@
-{% extends "layouts/application.html" %}
+{% extends "layouts/app.html" %}
 
-{% block content %}
-<main class="mx-auto max-w-6xl space-y-6 p-6 md:p-8">
-  <div
-    data-controller="projects--index"
-    data-projects--index-json-url-value="{{ json_url }}"
-    data-projects--index-member-url-template-value="{{ member_url_template }}"
-    data-projects--index-login-url-value="{{ login_url }}"
-    data-testid="projects-page"
+{% block page %}
+<div
+  class="mx-auto flex max-w-7xl flex-col gap-6"
+  data-controller="projects--index"
+  data-projects--index-json-url-value="{{ json_url }}"
+  data-projects--index-member-url-template-value="{{ member_url_template }}"
+  data-projects--index-login-url-value="{{ login_url }}"
+  data-testid="projects-page"
+>
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-3xl font-bold text-foreground">{{ t(key="projects-title", lang=locale) }}</h1>
+      <p class="max-w-2xl text-sm text-muted-foreground">{{ t(key="projects-subtitle", lang=locale) }}</p>
+    </div>
+    <button
+      type="button"
+      disabled
+      class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+      data-projects--index-target="newButton"
+      data-action="click->projects--index#openNew"
+      data-testid="projects-new"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+      <span>{{ t(key="projects-new", lang=locale) }}</span>
+    </button>
+  </header>
+
+  <section
+    class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between"
+    aria-label="{{ t(key="projects-toolbar-label", lang=locale) }}"
+    data-projects--index-target="toolbar"
   >
-    <header class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-      <div class="space-y-1">
-        <p class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Skyfilm</p>
-        <h1 class="text-3xl font-bold text-foreground">{{ t(key="projects-title", lang=locale) }}</h1>
-        <p class="max-w-2xl text-sm text-muted-foreground">{{ t(key="projects-subtitle", lang=locale) }}</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-3">
+    <div class="min-w-0">
+      <div role="tablist" aria-label="{{ t(key="projects-status-filter", lang=locale) }}" class="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1">
         <button
           type="button"
-          disabled
-          class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
-          data-projects--index-target="newButton"
-          data-action="click->projects--index#openNew"
-          data-testid="projects-new"
+          role="tab"
+          id="projects-tab-all"
+          aria-controls="projects-content"
+          aria-selected="true"
+          tabindex="0"
+          data-filter="all"
+          data-action="click->projects--index#filter keydown->projects--index#filterKeydown"
+          data-testid="projects-filter-all"
+          class="inline-flex cursor-pointer items-center gap-2 rounded-md bg-card px-3 py-1.5 text-sm font-medium text-foreground shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          {{ t(key="projects-new", lang=locale) }}
+          <span>{{ t(key="projects-filter-all", lang=locale) }}</span>
+          <span class="text-xs tabular-nums text-muted-foreground" data-filter-count="all"></span>
         </button>
         <button
           type="button"
-          class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          data-controller="session"
-          data-action="session#signOut"
-          data-projects--index-target="signOutButton"
-          data-testid="sign-out"
+          role="tab"
+          id="projects-tab-draft"
+          aria-controls="projects-content"
+          aria-selected="false"
+          tabindex="-1"
+          data-filter="draft"
+          data-action="click->projects--index#filter keydown->projects--index#filterKeydown"
+          data-testid="projects-filter-draft"
+          class="inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          {{ t(key="session-sign-out", lang=locale) }}
+          <span>{{ t(key="projects-status-draft", lang=locale) }}</span>
+          <span class="text-xs tabular-nums text-muted-foreground" data-filter-count="draft"></span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="projects-tab-active"
+          aria-controls="projects-content"
+          aria-selected="false"
+          tabindex="-1"
+          data-filter="active"
+          data-action="click->projects--index#filter keydown->projects--index#filterKeydown"
+          data-testid="projects-filter-active"
+          class="inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <span>{{ t(key="projects-status-active", lang=locale) }}</span>
+          <span class="text-xs tabular-nums text-muted-foreground" data-filter-count="active"></span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="projects-tab-archived"
+          aria-controls="projects-content"
+          aria-selected="false"
+          tabindex="-1"
+          data-filter="archived"
+          data-action="click->projects--index#filter keydown->projects--index#filterKeydown"
+          data-testid="projects-filter-archived"
+          class="inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <span>{{ t(key="projects-status-archived", lang=locale) }}</span>
+          <span class="text-xs tabular-nums text-muted-foreground" data-filter-count="archived"></span>
         </button>
       </div>
-    </header>
-
-    <div class="space-y-4" data-projects--index-target="content" aria-busy="true" data-testid="projects-content">
-      <span class="sr-only">{{ t(key="projects-loading", lang=locale) }}</span>
-      <div class="h-72 animate-pulse rounded-xl border border-line bg-muted"></div>
     </div>
 
-    <dialog
-      class="w-full max-w-lg rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay"
-      aria-labelledby="project-dialog-title"
-      data-projects--index-target="dialog"
-      data-testid="project-dialog"
-    >
-      <form data-projects--index-target="form" data-action="submit->projects--index#save">
-        <div class="flex items-center justify-between border-b border-line p-6">
-          <h2 id="project-dialog-title" class="text-lg font-bold text-foreground" data-projects--index-target="dialogTitle"></h2>
-          <button
-            type="button"
-            class="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-line bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            data-action="click->projects--index#closeDialog"
-            aria-label="{{ t(key="common-close", lang=locale) }}"
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <label for="project-search" class="sr-only">{{ t(key="projects-search-label", lang=locale) }}</label>
+      <div class="flex items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 transition-colors focus-within:ring-2 focus-within:ring-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+        </svg>
+        <input
+          id="project-search"
+          type="search"
+          autocomplete="off"
+          placeholder="{{ t(key="projects-search-placeholder", lang=locale) }}"
+          class="w-full min-w-0 border-0 bg-transparent p-0 text-sm text-foreground placeholder:text-muted-foreground focus:ring-0 sm:w-48"
+          data-projects--index-target="searchInput"
+          data-action="input->projects--index#search"
+          data-testid="project-search"
+        >
+      </div>
+
+      <label for="project-sort" class="sr-only">{{ t(key="projects-sort-label", lang=locale) }}</label>
+      <select
+        id="project-sort"
+        class="w-full cursor-pointer rounded-lg border border-line bg-card py-2 pl-3 pr-10 text-sm text-foreground outline-none transition-colors focus:ring-2 focus:ring-primary sm:w-auto"
+        data-projects--index-target="sortSelect"
+        data-action="change->projects--index#sort"
+        data-testid="project-sort"
+      >
+        <option value="recent">{{ t(key="projects-sort-recent", lang=locale) }}</option>
+        <option value="name">{{ t(key="projects-sort-name", lang=locale) }}</option>
+        <option value="shots">{{ t(key="projects-sort-shots", lang=locale) }}</option>
+      </select>
+    </div>
+  </section>
+
+  <div
+    id="projects-content"
+    class="flex flex-col gap-4"
+    data-projects--index-target="content"
+    aria-busy="true"
+    data-testid="projects-content"
+  >
+    <span class="sr-only">{{ t(key="projects-loading", lang=locale) }}</span>
+    <div class="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">
+      <div class="rounded-xl border border-line bg-card p-4 shadow-sm">
+        <div class="aspect-video animate-pulse rounded-lg bg-muted"></div>
+        <div class="mt-4 space-y-3">
+          <div class="h-5 w-2/3 animate-pulse rounded bg-muted"></div>
+          <div class="h-3 w-full animate-pulse rounded bg-muted"></div>
+          <div class="h-3 w-5/6 animate-pulse rounded bg-muted"></div>
+          <div class="h-1.5 w-full animate-pulse rounded bg-muted"></div>
+        </div>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-4 shadow-sm">
+        <div class="aspect-video animate-pulse rounded-lg bg-muted"></div>
+        <div class="mt-4 space-y-3">
+          <div class="h-5 w-2/3 animate-pulse rounded bg-muted"></div>
+          <div class="h-3 w-full animate-pulse rounded bg-muted"></div>
+          <div class="h-3 w-5/6 animate-pulse rounded bg-muted"></div>
+          <div class="h-1.5 w-full animate-pulse rounded bg-muted"></div>
+        </div>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-4 shadow-sm">
+        <div class="aspect-video animate-pulse rounded-lg bg-muted"></div>
+        <div class="mt-4 space-y-3">
+          <div class="h-5 w-2/3 animate-pulse rounded bg-muted"></div>
+          <div class="h-3 w-full animate-pulse rounded bg-muted"></div>
+          <div class="h-3 w-5/6 animate-pulse rounded bg-muted"></div>
+          <div class="h-1.5 w-full animate-pulse rounded bg-muted"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <dialog
+    class="w-full max-w-lg rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay"
+    aria-labelledby="project-dialog-title"
+    data-projects--index-target="dialog"
+    data-testid="project-dialog"
+  >
+    <form data-projects--index-target="form" data-action="submit->projects--index#save">
+      <div class="flex items-center justify-between border-b border-line p-6">
+        <h2 id="project-dialog-title" class="text-lg font-bold text-foreground" data-projects--index-target="dialogTitle"></h2>
+        <button
+          type="button"
+          class="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-line bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          data-action="click->projects--index#closeDialog"
+          aria-label="{{ t(key="common-close", lang=locale) }}"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="space-y-4 p-6">
+        <div class="space-y-1.5">
+          <label for="project-name" class="text-sm font-medium text-foreground">{{ t(key="projects-form-name", lang=locale) }}</label>
+          <input
+            id="project-name"
+            name="name"
+            type="text"
+            required
+            maxlength="120"
+            class="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
+            data-projects--index-target="nameInput"
+            data-testid="project-name"
           >
-            ×
-          </button>
         </div>
 
-        <div class="space-y-4 p-6">
-          <div class="space-y-1.5">
-            <label for="project-name" class="text-sm font-medium text-foreground">{{ t(key="projects-form-name", lang=locale) }}</label>
-            <input
-              id="project-name"
-              name="name"
-              type="text"
-              required
-              maxlength="120"
-              class="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
-              data-projects--index-target="nameInput"
-              data-testid="project-name"
-            >
-          </div>
-
-          <div class="space-y-1.5">
-            <label for="project-logline" class="text-sm font-medium text-foreground">{{ t(key="projects-form-logline", lang=locale) }}</label>
-            <textarea
-              id="project-logline"
-              name="logline"
-              rows="3"
-              class="min-h-24 w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
-              data-projects--index-target="loglineInput"
-              data-testid="project-logline"
-            ></textarea>
-          </div>
-
-          <div class="space-y-1.5">
-            <label for="project-status" class="text-sm font-medium text-foreground">{{ t(key="projects-form-status", lang=locale) }}</label>
-            <select
-              id="project-status"
-              name="status"
-              class="w-full cursor-pointer rounded-lg border border-line bg-card py-2 pl-3 pr-10 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary"
-              data-projects--index-target="statusSelect"
-              data-testid="project-status"
-            >
-              <option value="draft">{{ t(key="projects-status-draft", lang=locale) }}</option>
-              <option value="active">{{ t(key="projects-status-active", lang=locale) }}</option>
-              <option value="archived">{{ t(key="projects-status-archived", lang=locale) }}</option>
-            </select>
-          </div>
-
-          <div class="hidden rounded-lg border border-danger/20 bg-danger/10 p-3 text-sm text-danger" role="alert" data-projects--index-target="formErrors" data-testid="project-form-errors"></div>
+        <div class="space-y-1.5">
+          <label for="project-logline" class="text-sm font-medium text-foreground">{{ t(key="projects-form-logline", lang=locale) }}</label>
+          <textarea
+            id="project-logline"
+            name="logline"
+            rows="3"
+            class="min-h-24 w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
+            data-projects--index-target="loglineInput"
+            data-testid="project-logline"
+          ></textarea>
         </div>
 
-        <div class="flex justify-end gap-3 border-t border-line p-6">
+        <div class="space-y-1.5">
+          <label for="project-status" class="text-sm font-medium text-foreground">{{ t(key="projects-form-status", lang=locale) }}</label>
+          <select
+            id="project-status"
+            name="status"
+            class="w-full cursor-pointer rounded-lg border border-line bg-card py-2 pl-3 pr-10 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary"
+            data-projects--index-target="statusSelect"
+            data-testid="project-status"
+          >
+            <option value="draft">{{ t(key="projects-status-draft", lang=locale) }}</option>
+            <option value="active">{{ t(key="projects-status-active", lang=locale) }}</option>
+            <option value="archived">{{ t(key="projects-status-archived", lang=locale) }}</option>
+          </select>
+        </div>
+
+        <div class="hidden rounded-lg border border-danger/20 bg-danger/10 p-3 text-sm text-danger" role="alert" data-projects--index-target="formErrors" data-testid="project-form-errors"></div>
+      </div>
+
+      <div class="flex flex-col-reverse gap-3 border-t border-line p-6 sm:flex-row sm:items-center sm:justify-between">
+        <button
+          type="button"
+          hidden
+          class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger/20 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+          data-projects--index-target="dialogDeleteButton"
+          data-action="click->projects--index#confirmDeleteEditing"
+          data-testid="project-delete"
+        >
+          {{ t(key="projects-delete", lang=locale) }}
+        </button>
+        <div class="flex justify-end gap-3 sm:ml-auto">
           <button
             type="button"
             class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -125,79 +263,74 @@
             {{ t(key="projects-form-save", lang=locale) }}
           </button>
         </div>
-      </form>
-    </dialog>
+      </div>
+    </form>
+  </dialog>
 
-    <dialog
-      class="w-full max-w-md rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay"
-      aria-labelledby="project-delete-title"
-      data-projects--index-target="deleteDialog"
-      data-testid="project-delete-dialog"
-    >
-      <div class="border-b border-line p-6">
-        <h2 id="project-delete-title" class="text-lg font-bold text-foreground">{{ t(key="projects-delete-title", lang=locale) }}</h2>
-      </div>
-      <div class="space-y-2 p-6">
-        <p class="text-sm text-muted-foreground">{{ t(key="projects-delete-body", lang=locale) }}</p>
-        <p class="text-sm font-medium text-foreground" data-projects--index-target="deleteName"></p>
-      </div>
-      <div class="flex justify-end gap-3 border-t border-line p-6">
-        <button
-          type="button"
-          class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          data-action="click->projects--index#closeDeleteDialog"
-        >
-          {{ t(key="common-cancel", lang=locale) }}
-        </button>
-        <button
-          type="button"
-          class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger/20 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-50"
-          data-projects--index-target="deleteButton"
-          data-action="click->projects--index#deleteProject"
-          data-testid="project-delete-confirm"
-        >
-          {{ t(key="projects-delete-confirm", lang=locale) }}
-        </button>
-      </div>
-    </dialog>
-  </div>
-</main>
+  <dialog
+    class="w-full max-w-md rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay"
+    aria-labelledby="project-delete-title"
+    data-projects--index-target="deleteDialog"
+    data-testid="project-delete-dialog"
+  >
+    <div class="border-b border-line p-6">
+      <h2 id="project-delete-title" class="text-lg font-bold text-foreground">{{ t(key="projects-delete-title", lang=locale) }}</h2>
+    </div>
+    <div class="space-y-2 p-6">
+      <p class="text-sm text-muted-foreground">{{ t(key="projects-delete-body", lang=locale) }}</p>
+      <p class="text-sm font-medium text-foreground" data-projects--index-target="deleteName"></p>
+    </div>
+    <div class="flex justify-end gap-3 border-t border-line p-6">
+      <button
+        type="button"
+        class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        data-action="click->projects--index#closeDeleteDialog"
+      >
+        {{ t(key="common-cancel", lang=locale) }}
+      </button>
+      <button
+        type="button"
+        class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger/20 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-50"
+        data-projects--index-target="deleteButton"
+        data-action="click->projects--index#deleteProject"
+        data-testid="project-delete-confirm"
+      >
+        {{ t(key="projects-delete-confirm", lang=locale) }}
+      </button>
+    </div>
+  </dialog>
+</div>
 
 <script type="application/json" id="client-i18n">
 {
   "common-error": {{ t(key="common-error", lang=locale) | json_encode() | safe }},
   "common-retry": {{ t(key="common-retry", lang=locale) | json_encode() | safe }},
-  "common-cancel": {{ t(key="common-cancel", lang=locale) | json_encode() | safe }},
-  "common-close": {{ t(key="common-close", lang=locale) | json_encode() | safe }},
-  "session-sign-out": {{ t(key="session-sign-out", lang=locale) | json_encode() | safe }},
   "projects-title": {{ t(key="projects-title", lang=locale) | json_encode() | safe }},
-  "projects-subtitle": {{ t(key="projects-subtitle", lang=locale) | json_encode() | safe }},
-  "projects-loading": {{ t(key="projects-loading", lang=locale) | json_encode() | safe }},
-  "projects-new": {{ t(key="projects-new", lang=locale) | json_encode() | safe }},
+  "projects-status-draft": {{ t(key="projects-status-draft", lang=locale) | json_encode() | safe }},
+  "projects-status-active": {{ t(key="projects-status-active", lang=locale) | json_encode() | safe }},
+  "projects-status-archived": {{ t(key="projects-status-archived", lang=locale) | json_encode() | safe }},
   "projects-empty-title": {{ t(key="projects-empty-title", lang=locale) | json_encode() | safe }},
   "projects-empty-body": {{ t(key="projects-empty-body", lang=locale) | json_encode() | safe }},
+  "projects-new": {{ t(key="projects-new", lang=locale) | json_encode() | safe }},
+  "projects-no-matches-title": {{ t(key="projects-no-matches-title", lang=locale) | json_encode() | safe }},
+  "projects-no-matches-body": {{ t(key="projects-no-matches-body", lang=locale) | json_encode() | safe }},
+  "projects-clear-filters": {{ t(key="projects-clear-filters", lang=locale) | json_encode() | safe }},
+  "projects-no-logline": {{ t(key="projects-no-logline", lang=locale) | json_encode() | safe }},
+  "projects-updated": {{ t(key="projects-updated", lang=locale) | json_encode() | safe }},
+  "projects-scenes-one": {{ t(key="projects-scenes-one", lang=locale) | json_encode() | safe }},
+  "projects-scenes-other": {{ t(key="projects-scenes-other", lang=locale) | json_encode() | safe }},
+  "projects-shots-one": {{ t(key="projects-shots-one", lang=locale) | json_encode() | safe }},
+  "projects-shots-other": {{ t(key="projects-shots-other", lang=locale) | json_encode() | safe }},
+  "projects-edit": {{ t(key="projects-edit", lang=locale) | json_encode() | safe }},
   "projects-sign-in-title": {{ t(key="projects-sign-in-title", lang=locale) | json_encode() | safe }},
   "projects-sign-in-body": {{ t(key="projects-sign-in-body", lang=locale) | json_encode() | safe }},
   "projects-sign-in-action": {{ t(key="projects-sign-in-action", lang=locale) | json_encode() | safe }},
-  "projects-table-project": {{ t(key="projects-table-project", lang=locale) | json_encode() | safe }},
-  "projects-table-status": {{ t(key="projects-table-status", lang=locale) | json_encode() | safe }},
-  "projects-table-updated": {{ t(key="projects-table-updated", lang=locale) | json_encode() | safe }},
-  "projects-table-actions": {{ t(key="projects-table-actions", lang=locale) | json_encode() | safe }},
-  "projects-edit": {{ t(key="projects-edit", lang=locale) | json_encode() | safe }},
-  "projects-delete": {{ t(key="projects-delete", lang=locale) | json_encode() | safe }},
   "projects-total": {{ t(key="projects-total", lang=locale) | json_encode() | safe }},
   "projects-page": {{ t(key="projects-page", lang=locale) | json_encode() | safe }},
   "projects-previous": {{ t(key="projects-previous", lang=locale) | json_encode() | safe }},
   "projects-next": {{ t(key="projects-next", lang=locale) | json_encode() | safe }},
   "projects-form-create-title": {{ t(key="projects-form-create-title", lang=locale) | json_encode() | safe }},
   "projects-form-edit-title": {{ t(key="projects-form-edit-title", lang=locale) | json_encode() | safe }},
-  "projects-form-name": {{ t(key="projects-form-name", lang=locale) | json_encode() | safe }},
-  "projects-form-logline": {{ t(key="projects-form-logline", lang=locale) | json_encode() | safe }},
-  "projects-form-status": {{ t(key="projects-form-status", lang=locale) | json_encode() | safe }},
-  "projects-form-save": {{ t(key="projects-form-save", lang=locale) | json_encode() | safe }},
-  "projects-delete-title": {{ t(key="projects-delete-title", lang=locale) | json_encode() | safe }},
-  "projects-delete-body": {{ t(key="projects-delete-body", lang=locale) | json_encode() | safe }},
-  "projects-delete-confirm": {{ t(key="projects-delete-confirm", lang=locale) | json_encode() | safe }},
   "projects-toast-created": {{ t(key="projects-toast-created", lang=locale) | json_encode() | safe }},
   "projects-toast-updated": {{ t(key="projects-toast-updated", lang=locale) | json_encode() | safe }},
   "projects-toast-deleted": {{ t(key="projects-toast-deleted", lang=locale) | json_encode() | safe }},
@@ -208,10 +341,7 @@
   "projects-errors-name-length": {{ t(key="projects-errors-name-length", lang=locale) | json_encode() | safe }},
   "projects-errors-logline-too_long": {{ t(key="projects-errors-logline-too_long", lang=locale) | json_encode() | safe }},
   "projects-errors-status-invalid": {{ t(key="projects-errors-status-invalid", lang=locale) | json_encode() | safe }},
-  "projects-errors-generic": {{ t(key="projects-errors-generic", lang=locale) | json_encode() | safe }},
-  "projects-status-draft": {{ t(key="projects-status-draft", lang=locale) | json_encode() | safe }},
-  "projects-status-active": {{ t(key="projects-status-active", lang=locale) | json_encode() | safe }},
-  "projects-status-archived": {{ t(key="projects-status-archived", lang=locale) | json_encode() | safe }}
+  "projects-errors-generic": {{ t(key="projects-errors-generic", lang=locale) | json_encode() | safe }}
 }
 </script>
 {% endblock %}

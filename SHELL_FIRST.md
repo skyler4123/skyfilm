@@ -61,8 +61,8 @@ One route answers two representations:
 
 | Request | Response | Contains |
 |---|---|---|
-| `GET /projects` | HTML | Layout, page header, primary action, controller root, skeleton, JSON URL. **No records.** |
-| `GET /projects.json` | JSON | `{ projects: [...], pagination: {...} }` scoped to the current user |
+| `GET /projects` | HTML | Layout, page header, primary action, filter toolbar, controller root, skeleton, JSON URL. **No records or counts.** |
+| `GET /projects.json` | JSON | `{ projects: [...], pagination: {...}, counts: {...} }` scoped to the current user; accepts `q`, `status`, `sort` |
 | `GET /projects/{uid}.json` | JSON | `{ project: {...} }` |
 | `POST /projects.json` | JSON | `{ message, project }` or `{ errors: [{ field, code }] }` |
 | `PATCH /projects/{uid}.json` | JSON | `{ message, project }` |
@@ -74,7 +74,7 @@ scope every query by the resolved user. Never rely on the shell hiding a link.
 
 ### Envelopes
 
-- Lists: `{ "projects": [...], "pagination": { "page", "page_size", "total_pages", "total_items" } }`
+- Lists: `{ "projects": [...], "pagination": { "page", "page_size", "total_pages", "total_items" }, "counts": { "all", "draft", "active", "archived" } }`
 - One record: `{ "project": {...} }`
 - Mutations: `{ "message": "projects-toast-created", "project": {...} }` or `{ "message": "projects-toast-deleted" }`
 - Validation / not found: `{ "errors": [{ "field": "name", "code": "required" }] }`
@@ -182,8 +182,10 @@ The demo scopes projects through `organization_memberships`:
 ## 4. File layout
 
 ```text
-assets/views/layouts/application.html              shell layout, toast root, noscript
-assets/views/projects/index.html                  controller root + skeleton + dialogs + i18n
+assets/views/layouts/application.html              base layout, toast root, noscript
+assets/views/layouts/app.html                      app shell: studio rail + workspace
+assets/views/layouts/_studio_sidebar.html         brand, nav, local runtime status
+assets/views/projects/index.html                  controller root + toolbar + skeleton + dialogs + i18n
 assets/views/auth/login.html                      plain Tera sign-in form
 assets/static/javascript/
   lib/api.js                                     fetchJson, ApiError
@@ -261,9 +263,11 @@ actions; keep the 401 branch for the future auth mode even though local
 [`projects/index_controller.js`](assets/static/javascript/controllers/projects/index_controller.js)
 shows the pattern:
 
-- `contentHTML()` chooses the table or the empty state.
-- `rowHTML()` escapes every value and stores the full semantic class pairs for
-  status styles.
+- `contentHTML()` chooses the card grid, the no-projects state, or the
+  no-matching-projects state.
+- `cardHTML()` escapes every value and stores the full semantic class pairs for
+  status styles. Filter tabs, search, and sort are sent as `status`, `q`, and
+  `sort` query parameters.
 - a 401 override renders the sign-in state instead of the generic error; this
   is dormant while app routes use `LocalUser`.
 - `openNew`, `edit`, `save`, `confirmDelete`, and `deleteProject` own the
@@ -288,40 +292,44 @@ concatenation.
 
 ## 7. The shell template
 
-The Tera template contains the page title, primary action, sign-out, skeleton,
-native dialogs, and the client i18n block. It contains no project records.
+The Tera template contains the page title, primary action, filter toolbar,
+skeleton, native dialogs, and the client i18n block. It contains no project
+records or record-derived counts.
 
 ```html
-{% extends "layouts/application.html" %}
+{% extends "layouts/app.html" %}
 
-{% block content %}
-<main class="mx-auto max-w-6xl space-y-6 p-6 md:p-8">
-  <div
-    data-controller="projects--index"
-    data-projects--index-json-url-value="{{ json_url }}"
-    data-projects--index-member-url-template-value="{{ member_url_template }}"
-    data-projects--index-login-url-value="{{ login_url }}"
-  >
-    <header class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-      <div class="space-y-1">
-        <h1 class="text-3xl font-bold text-foreground">{{ t(key="projects-title", lang=locale) }}</h1>
-        <p class="text-sm text-muted-foreground">{{ t(key="projects-subtitle", lang=locale) }}</p>
-      </div>
-      <button type="button" disabled data-projects--index-target="newButton" data-action="click->projects--index#openNew" class="…canonical primary button…">
-        {{ t(key="projects-new", lang=locale) }}
-      </button>
-    </header>
-
-    <div data-projects--index-target="content" aria-busy="true">
-      <span class="sr-only">{{ t(key="projects-loading", lang=locale) }}</span>
-      <div class="h-72 animate-pulse rounded-xl border border-line bg-muted"></div>
+{% block page %}
+<div
+  class="mx-auto flex max-w-7xl flex-col gap-6"
+  data-controller="projects--index"
+  data-projects--index-json-url-value="{{ json_url }}"
+  data-projects--index-member-url-template-value="{{ member_url_template }}"
+  data-projects--index-login-url-value="{{ login_url }}"
+>
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-3xl font-bold text-foreground">{{ t(key="projects-title", lang=locale) }}</h1>
+      <p class="text-sm text-muted-foreground">{{ t(key="projects-subtitle", lang=locale) }}</p>
     </div>
+    <button type="button" disabled data-projects--index-target="newButton" data-action="click->projects--index#openNew" class="…canonical primary button…">
+      {{ t(key="projects-new", lang=locale) }}
+    </button>
+  </header>
 
-    <dialog class="w-full max-w-lg rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay" data-projects--index-target="dialog">
-      <!-- form shell; Stimulus fills it -->
-    </dialog>
+  <section data-projects--index-target="toolbar" aria-label="{{ t(key="projects-toolbar-label", lang=locale) }}">
+    <!-- status tabs with empty count spans; search; sort -->
+  </section>
+
+  <div id="projects-content" data-projects--index-target="content" aria-busy="true">
+    <span class="sr-only">{{ t(key="projects-loading", lang=locale) }}</span>
+    <!-- card skeleton, never records -->
   </div>
-</main>
+
+  <dialog class="w-full max-w-lg rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay" data-projects--index-target="dialog">
+    <!-- form shell; Stimulus fills it -->
+  </dialog>
+</div>
 {% endblock %}
 ```
 
@@ -458,7 +466,8 @@ The types are editor and review aids. The browser never imports `.ts` files.
 - labels come from Fluent; dates use the shared formatter
 - request tests cover the shell, local user resolution, scoping, validation,
   and mutations
-- e2e covers the primary action, empty state, and escaping without a login
+- e2e covers the primary action, empty state, escaping, filtering, search, and
+  sort without a login
 - the styling guard, CSS build, and e2e suite pass
 
 Request-test note: Loco's request harness defaults `Content-Type` to
@@ -471,8 +480,8 @@ sees the JSON response.
 Routes:
 
 - `/` — redirects to `/projects`
-- `/projects` — Shell-First projects page
-- `/projects.json` — local-user list
+- `/projects` — Shell-First project card grid with status tabs, search, and sort
+- `/projects.json` — local-user list with counts and `status`/`q`/`sort` filters
 - `/projects/{uid}.json` — local-user show/update/delete
 - `/login` — plain Tera sign-in form, kept for future auth
 - `/logout` — clears the HttpOnly JWT cookie

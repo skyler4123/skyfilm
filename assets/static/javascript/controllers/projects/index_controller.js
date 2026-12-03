@@ -1,14 +1,20 @@
 import BasePageController from "lib/page_controller.js"
 
 import { ApiError, fetchJson } from "lib/api.js"
-import { formatDate } from "lib/format.js"
+import {
+  formatAspectRatio,
+  formatDate,
+  formatFps,
+  formatNumber,
+  formatRelativeTime,
+} from "lib/format.js"
 import { escapeHtml } from "lib/html.js"
-import { t } from "lib/i18n.js"
+import { t, tPlural } from "lib/i18n.js"
 import { showToast } from "lib/ui.js"
 
 /**
  * @typedef {import("../../types/ProjectsResponse").ProjectsResponse} ProjectsResponse
- * @typedef {import("../../types/ProjectSummary").ProjectSummary} ProjectSummary
+ * @typedef {import("../../types/ProjectListItem").ProjectListItem} ProjectListItem
  * @typedef {import("../../types/ProjectEnvelope").ProjectEnvelope} ProjectEnvelope
  * @typedef {import("../../types/ProjectMutationResponse").ProjectMutationResponse} ProjectMutationResponse
  */
@@ -19,8 +25,8 @@ const STATUS_STYLES = {
     dot: "bg-muted-foreground",
   },
   active: {
-    classes: "border-success/20 bg-success/10 text-success",
-    dot: "bg-success",
+    classes: "border-info/20 bg-info/10 text-info",
+    dot: "bg-info",
   },
   archived: {
     classes: "border-line bg-muted text-muted-foreground",
@@ -28,14 +34,20 @@ const STATUS_STYLES = {
   },
 }
 
+const TAB_ACTIVE_CLASSES = ["bg-card", "text-foreground", "shadow-sm"]
+const TAB_INACTIVE_CLASSES = ["text-muted-foreground", "hover:text-foreground"]
+
 export default class extends BasePageController {
   static targets = [
     ...BasePageController.targets,
     "newButton",
-    "signOutButton",
+    "toolbar",
+    "searchInput",
+    "sortSelect",
     "dialog",
     "form",
     "dialogTitle",
+    "dialogDeleteButton",
     "formErrors",
     "nameInput",
     "loglineInput",
@@ -55,12 +67,32 @@ export default class extends BasePageController {
     this.unauthorized = false
     this.mode = "create"
     this.editingUid = null
+    this.statusFilter = "all"
+    this.searchTimer = null
     super.connect()
   }
 
   disconnect() {
+    window.clearTimeout(this.searchTimer)
     super.disconnect()
     this.mutationAbort?.abort()
+  }
+
+  fetchUrl(page) {
+    const url = new URL(this.jsonUrlValue, window.location.origin)
+    if (page > 1) url.searchParams.set("page", String(page))
+
+    if (this.statusFilter !== "all") {
+      url.searchParams.set("status", this.statusFilter)
+    }
+
+    const search = this.hasSearchInputTarget ? this.searchInputTarget.value.trim() : ""
+    if (search) url.searchParams.set("q", search)
+
+    const sort = this.hasSortSelectTarget ? this.sortSelectTarget.value : "recent"
+    if (sort && sort !== "recent") url.searchParams.set("sort", sort)
+
+    return url
   }
 
   renderContent() {
@@ -84,61 +116,107 @@ export default class extends BasePageController {
       this.newButtonTarget.disabled = this.unauthorized || !this.pageData
       this.newButtonTarget.hidden = this.unauthorized
     }
-    if (this.hasSignOutButtonTarget) {
-      this.signOutButtonTarget.hidden = this.unauthorized
+    if (this.hasToolbarTarget) {
+      this.toolbarTarget.hidden = this.unauthorized
     }
+
+    this.updateCounts()
+    this.updateTabState()
   }
 
   contentHTML() {
     const projects = this.pageData?.projects ?? []
-    if (projects.length === 0) return this.emptyHTML()
+    if (projects.length === 0) {
+      const totalProjects = Number(this.pageData?.counts?.all ?? 0)
+      return totalProjects === 0 ? this.emptyHTML() : this.noMatchesHTML()
+    }
 
     return `
-      <div class="overflow-hidden rounded-xl border border-line bg-card" data-testid="projects-table">
-        <div class="overflow-x-auto">
-          <table class="w-full table-auto border-collapse">
-            <thead class="border-b border-line bg-muted text-sm text-muted-foreground">
-              <tr>
-                <th scope="col" class="whitespace-nowrap px-6 py-4 text-left font-medium">${escapeHtml(t("projects-table-project"))}</th>
-                <th scope="col" class="whitespace-nowrap px-6 py-4 text-left font-medium">${escapeHtml(t("projects-table-status"))}</th>
-                <th scope="col" class="whitespace-nowrap px-6 py-4 text-left font-medium">${escapeHtml(t("projects-table-updated"))}</th>
-                <th scope="col" class="whitespace-nowrap px-6 py-4 text-right font-medium">${escapeHtml(t("projects-table-actions"))}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-line">
-              ${projects.map((project) => this.rowHTML(project)).join("")}
-            </tbody>
-          </table>
-        </div>
-        ${this.paginationHTML()}
-      </div>`
+      <section aria-label="${escapeHtml(t("projects-title"))}" class="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3" data-testid="projects-grid">
+        ${projects.map((project) => this.cardHTML(project)).join("")}
+      </section>
+      ${this.paginationHTML()}`
   }
 
-  rowHTML(project) {
+  cardHTML(project) {
     const uid = escapeHtml(project.uid)
+    const name = escapeHtml(project.name)
+    const initial = escapeHtml((project.name || "?").trim().charAt(0).toUpperCase() || "?")
     const logline = project.logline
-      ? `<p class="mt-1 line-clamp-1 text-xs text-muted-foreground">${escapeHtml(project.logline)}</p>`
-      : ""
+      ? `<p class="line-clamp-2 text-pretty text-sm text-muted-foreground">${escapeHtml(project.logline)}</p>`
+      : `<p class="text-sm text-muted-foreground">${escapeHtml(t("projects-no-logline"))}</p>`
+
+    const meta = [
+      formatAspectRatio(Number(project.default_width), Number(project.default_height)),
+      formatFps(Number(project.default_fps)),
+    ]
+      .filter(Boolean)
+      .join(" · ")
+
+    const sceneCount = Math.max(0, Number(project.scene_count) || 0)
+    const shotCount = Math.max(0, Number(project.shot_count) || 0)
+    const completedShots = Math.min(
+      Math.max(0, Number(project.completed_shot_count) || 0),
+      shotCount,
+    )
+    const percent = shotCount > 0 ? Math.round((completedShots / shotCount) * 100) : 0
+    const progressColor = percent >= 100 && shotCount > 0 ? "bg-success" : "bg-primary"
+    const sceneLabel = `${formatNumber(sceneCount)} ${tPlural("projects-scenes", sceneCount)}`
+    const shotLabel = `${formatNumber(shotCount)} ${tPlural("projects-shots", shotCount)}`
+    const updated = formatRelativeTime(project.updated_at)
+    const updatedTitle = formatDate(project.updated_at)
 
     return `
-      <tr class="transition-colors hover:bg-muted" data-project-uid="${uid}" data-testid="project-row">
-        <td class="px-6 py-4">
-          <p class="text-sm font-medium text-foreground">${escapeHtml(project.name)}</p>
-          ${logline}
-        </td>
-        <td class="px-6 py-4">${this.statusBadge(project.status)}</td>
-        <td class="whitespace-nowrap px-6 py-4 text-sm text-muted-foreground">${escapeHtml(formatDate(project.updated_at))}</td>
-        <td class="px-6 py-4">
-          <div class="flex justify-end gap-2">
-            <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-action="click->projects--index#edit" data-projects--index-uid-param="${uid}" data-testid="project-edit">
-              ${escapeHtml(t("projects-edit"))}
-            </button>
-            <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger/20 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger" data-action="click->projects--index#confirmDelete" data-projects--index-uid-param="${uid}" data-testid="project-delete">
-              ${escapeHtml(t("projects-delete"))}
+      <article class="flex h-full flex-col justify-between gap-4 rounded-xl border border-line bg-card p-4 shadow-sm transition-shadow hover:shadow-md" data-project-uid="${uid}" data-testid="project-card">
+        <div class="flex flex-col gap-4">
+          <div class="relative aspect-video overflow-hidden rounded-lg border border-line bg-muted">
+            <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-muted">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-10 text-muted-foreground/60" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5 20.47 5.78a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z" />
+              </svg>
+              <span class="absolute bottom-2 left-3 text-3xl font-black uppercase text-muted-foreground/20" aria-hidden="true">${initial}</span>
+            </div>
+            <div class="absolute right-2 top-2">${this.statusBadge(project.status)}</div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 class="text-lg font-bold text-foreground">${name}</h2>
+              <span class="text-xs tabular-nums text-muted-foreground">${escapeHtml(meta)}</span>
+            </div>
+            ${logline}
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>${escapeHtml(sceneLabel)} · ${escapeHtml(shotLabel)}</span>
+              <span class="tabular-nums text-foreground">${formatNumber(completedShots)} / ${formatNumber(shotCount)} (${percent}%)</span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div class="h-full ${progressColor} rounded-full" style="width: ${percent}%"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 border-t border-line pt-3">
+            <span class="text-xs text-muted-foreground" title="${escapeHtml(updatedTitle)}">${escapeHtml(t("projects-updated"))} ${escapeHtml(updated)}</span>
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              aria-label="${escapeHtml(t("projects-edit"))} ${name}"
+              data-action="click->projects--index#edit"
+              data-projects--index-uid-param="${uid}"
+              data-testid="project-edit"
+            >
+              <span>${escapeHtml(t("projects-edit"))}</span>
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+              </svg>
             </button>
           </div>
-        </td>
-      </tr>`
+        </div>
+      </article>`
   }
 
   statusBadge(status) {
@@ -154,22 +232,24 @@ export default class extends BasePageController {
 
   paginationHTML() {
     const pagination = this.pageData?.pagination
-    if (!pagination) return ""
+    if (!pagination || Number(pagination.total_pages ?? 1) <= 1) return ""
 
     const page = Number(pagination.page ?? 1)
     const totalPages = Number(pagination.total_pages ?? 1)
     const totalItems = Number(pagination.total_items ?? 0)
     const previousDisabled = page <= 1
     const nextDisabled = page >= totalPages
+    const buttonClasses =
+      "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
 
     return `
-      <div class="flex flex-col gap-3 border-t border-line px-6 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between" data-testid="projects-pagination">
-        <span>${escapeHtml(t("projects-total"))}: ${totalItems} · ${escapeHtml(t("projects-page"))} ${page} / ${totalPages}</span>
+      <div class="flex flex-col gap-3 rounded-xl border border-line bg-card px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between" data-testid="projects-pagination">
+        <span>${escapeHtml(t("projects-total"))}: ${formatNumber(totalItems)} · ${escapeHtml(t("projects-page"))} ${formatNumber(page)} / ${formatNumber(totalPages)}</span>
         <div class="flex gap-2">
-          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50" data-action="click->projects--index#previousPage" ${previousDisabled ? "disabled" : ""}>
+          <button type="button" class="${buttonClasses}" data-action="click->projects--index#previousPage" ${previousDisabled ? "disabled" : ""}>
             ${escapeHtml(t("projects-previous"))}
           </button>
-          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50" data-action="click->projects--index#nextPage" ${nextDisabled ? "disabled" : ""}>
+          <button type="button" class="${buttonClasses}" data-action="click->projects--index#nextPage" ${nextDisabled ? "disabled" : ""}>
             ${escapeHtml(t("projects-next"))}
           </button>
         </div>
@@ -178,14 +258,28 @@ export default class extends BasePageController {
 
   emptyHTML() {
     return `
-      <div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center" data-testid="projects-empty">
+      <div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-card px-6 py-12 text-center" data-testid="projects-empty">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mb-2 size-8 text-muted-foreground" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H6.911a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661Z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5 20.47 5.78a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z" />
         </svg>
         <h2 class="text-lg font-bold text-foreground">${escapeHtml(t("projects-empty-title"))}</h2>
         <p class="mt-1 max-w-md text-sm text-muted-foreground">${escapeHtml(t("projects-empty-body"))}</p>
         <button type="button" class="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-action="click->projects--index#openNew" data-testid="projects-empty-create">
           ${escapeHtml(t("projects-new"))}
+        </button>
+      </div>`
+  }
+
+  noMatchesHTML() {
+    return `
+      <div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-card px-6 py-12 text-center" data-testid="projects-no-matches">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mb-2 size-8 text-muted-foreground" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+        </svg>
+        <h2 class="text-lg font-bold text-foreground">${escapeHtml(t("projects-no-matches-title"))}</h2>
+        <p class="mt-1 max-w-md text-sm text-muted-foreground">${escapeHtml(t("projects-no-matches-body"))}</p>
+        <button type="button" class="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-action="click->projects--index#clearFilters" data-testid="projects-clear-filters">
+          ${escapeHtml(t("projects-clear-filters"))}
         </button>
       </div>`
   }
@@ -201,6 +295,83 @@ export default class extends BasePageController {
       </div>`
   }
 
+  filter(event) {
+    const filter = event.currentTarget.dataset.filter
+    if (!filter || filter === this.statusFilter) return
+
+    window.clearTimeout(this.searchTimer)
+    this.statusFilter = filter
+    this.updateTabState()
+    this.load(1)
+  }
+
+  filterKeydown(event) {
+    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"]
+    if (!keys.includes(event.key)) return
+
+    event.preventDefault()
+    const tabs = this.tabButtons()
+    const index = tabs.indexOf(event.currentTarget)
+    if (index === -1) return
+
+    let next = index
+    if (event.key === "ArrowLeft") next = index === 0 ? tabs.length - 1 : index - 1
+    if (event.key === "ArrowRight") next = index === tabs.length - 1 ? 0 : index + 1
+    if (event.key === "Home") next = 0
+    if (event.key === "End") next = tabs.length - 1
+
+    tabs[next]?.focus()
+    tabs[next]?.click()
+  }
+
+  search() {
+    window.clearTimeout(this.searchTimer)
+    this.searchTimer = window.setTimeout(() => this.load(1), 300)
+  }
+
+  sort() {
+    window.clearTimeout(this.searchTimer)
+    this.load(1)
+  }
+
+  clearFilters() {
+    window.clearTimeout(this.searchTimer)
+    this.statusFilter = "all"
+    if (this.hasSearchInputTarget) this.searchInputTarget.value = ""
+    if (this.hasSortSelectTarget) this.sortSelectTarget.value = "recent"
+    this.updateTabState()
+    this.load(1)
+  }
+
+  tabButtons() {
+    return Array.from(this.element.querySelectorAll("[role='tab'][data-filter]"))
+  }
+
+  updateTabState() {
+    for (const tab of this.tabButtons()) {
+      const selected = tab.dataset.filter === this.statusFilter
+      tab.setAttribute("aria-selected", String(selected))
+      tab.tabIndex = selected ? 0 : -1
+
+      for (const className of TAB_ACTIVE_CLASSES) {
+        tab.classList.toggle(className, selected)
+      }
+      for (const className of TAB_INACTIVE_CLASSES) {
+        tab.classList.toggle(className, !selected)
+      }
+    }
+  }
+
+  updateCounts() {
+    const counts = this.pageData?.counts
+    if (!counts) return
+
+    for (const element of this.element.querySelectorAll("[data-filter-count]")) {
+      const count = Number(counts[element.dataset.filterCount] ?? 0)
+      element.textContent = formatNumber(Number.isFinite(count) ? count : 0)
+    }
+  }
+
   openNew() {
     this.mode = "create"
     this.editingUid = null
@@ -208,6 +379,7 @@ export default class extends BasePageController {
     this.statusSelectTarget.value = "draft"
     this.dialogTitleTarget.textContent = t("projects-form-create-title")
     this.clearFormErrors()
+    this.updateDialogDeleteButton()
     this.showDialog()
   }
 
@@ -226,8 +398,10 @@ export default class extends BasePageController {
       this.nameInputTarget.value = project.name
       this.loglineInputTarget.value = project.logline ?? ""
       this.statusSelectTarget.value = project.status
+      this.updateDialogDeleteButton()
       this.showDialog()
     } catch (error) {
+      if (error.name === "AbortError") return
       if (error instanceof ApiError && error.status === 401) {
         await this.load(this.page ?? 1)
         return
@@ -260,6 +434,7 @@ export default class extends BasePageController {
       showToast(t(result.message, result.message))
       await this.load(this.page ?? 1)
     } catch (error) {
+      if (error.name === "AbortError") return
       if (error instanceof ApiError && error.status === 422) {
         this.showFormErrors(error.payload?.errors ?? [])
         return
@@ -276,7 +451,19 @@ export default class extends BasePageController {
   }
 
   confirmDelete(event) {
-    const uid = event.params.uid
+    this.openDeleteDialog(event.params.uid)
+  }
+
+  confirmDeleteEditing() {
+    if (this.mode !== "edit" || !this.editingUid) return
+    const uid = this.editingUid
+    this.closeDialog()
+    this.openDeleteDialog(uid)
+  }
+
+  openDeleteDialog(uid) {
+    if (!uid) return
+
     const project = (this.pageData?.projects ?? []).find((item) => item.uid === uid)
     if (!project) return
 
@@ -294,12 +481,13 @@ export default class extends BasePageController {
         method: "DELETE",
         signal: this.mutationSignal(),
       })
-      this.deleteDialogTarget.close()
+      this.closeDeleteDialog()
       showToast(t(result.message, result.message))
       await this.load(this.page ?? 1)
     } catch (error) {
+      if (error.name === "AbortError") return
       if (error instanceof ApiError && error.status === 401) {
-        this.deleteDialogTarget.close()
+        this.closeDeleteDialog()
         await this.load(this.page ?? 1)
         return
       }
@@ -330,6 +518,11 @@ export default class extends BasePageController {
 
   showDialog() {
     if (this.hasDialogTarget && !this.dialogTarget.open) this.dialogTarget.showModal()
+  }
+
+  updateDialogDeleteButton() {
+    if (!this.hasDialogDeleteButtonTarget) return
+    this.dialogDeleteButtonTarget.hidden = this.mode !== "edit" || !this.editingUid
   }
 
   memberUrl(uid) {
