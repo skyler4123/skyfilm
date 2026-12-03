@@ -49,6 +49,10 @@ async fn can_get_home_page() {
             importmap["imports"]["controllers/"].as_str(),
             Some("/static/javascript/controllers/")
         );
+        assert_eq!(
+            importmap["imports"]["lib/"].as_str(),
+            Some("/static/javascript/lib/")
+        );
     })
     .await;
 }
@@ -65,6 +69,8 @@ async fn can_serve_importmap_javascript() {
             ("/static/vendor/dayjs.js", "export"),
             ("/static/javascript/application.js", "Application.start"),
             ("/static/javascript/controllers/date_controller.js", "dayjs"),
+            ("/static/javascript/lib/page_controller.js", "fetchJson"),
+            ("/static/javascript/lib/api.js", "fetchJson"),
         ] {
             let res = request.get(path).await;
             assert_eq!(res.status_code(), 200, "expected 200 for {path}");

@@ -193,7 +193,7 @@ assets/static/javascript/
   lib/i18n.js                                    t() from the server-injected dictionary
   lib/format.js                                  Intl date formatter
   lib/ui.js                                      native toast helper
-  controllers/base_page_controller.js            fetch/render/error/retry/abort
+  lib/page_controller.js                         fetch/render/error/retry/abort
   controllers/projects/index_controller.js       projects list + modal CRUD
   controllers/auth/login_controller.js           login form
   controllers/session_controller.js              sign out
@@ -209,16 +209,18 @@ No client cache, no poll, no JS chrome, no Turbo.
 
 ## 5. The base page controller
 
-[`base_page_controller.js`](assets/static/javascript/controllers/base_page_controller.js)
+[`lib/page_controller.js`](assets/static/javascript/lib/page_controller.js)
 owns the JSON URL, the content target, fetch/render, abort, `aria-busy`, and
 the generic error/retry panel. It stores page data in `this.pageData`, **not**
 `this.data`: Stimulus already defines `data` as a getter.
 
+Imports use the `lib/` import-map prefix. The `.js` extension is required.
+
 ```js
 import { Controller } from "@hotwired/stimulus"
-import { fetchJson } from "../lib/api.js"
-import { escapeHtml } from "../lib/html.js"
-import { t } from "../lib/i18n.js"
+import { fetchJson } from "lib/api.js"
+import { escapeHtml } from "lib/html.js"
+import { t } from "lib/i18n.js"
 
 export default class extends Controller {
   static targets = ["content"]

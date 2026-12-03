@@ -231,8 +231,8 @@ The working demo is `/projects`:
 - `/login` / `/logout` — HttpOnly JWT cookie
 
 `respond_to` is enabled in every config, and the `Format` extractor picks the
-HTML or JSON branch in one handler. The base controller is
-`assets/static/javascript/controllers/base_page_controller.js`; helpers live in
+HTML or JSON branch in one handler. The base page controller is
+`assets/static/javascript/lib/page_controller.js`; helpers live alongside it in
 `assets/static/javascript/lib/`. Generated ts-rs bindings live in
 `assets/static/javascript/types/`.
 
@@ -262,8 +262,8 @@ JavaScript. If you do enable it, run `./bin/build-css` before
 - Distrobox does not see file changes — add `--poll=500` to the `css` command.
 - Port already in use — `PORT=5151 ./bin/dev`.
 - `bin/dev` exits when one process dies — intentional; the log says which one.
-- `Failed to resolve module specifier` — the import map and the lock disagree;
-  run `./bin/importmap check`.
+- `Failed to resolve module specifier` — an app prefix is missing from the
+  import map, or the map and the lock disagree; run `./bin/importmap check`.
 - A controller does not load — the identifier must match the filename:
   `data-controller="clock"` loads `controllers/clock_controller.js`.
 - `404` under `/static/vendor/` — run `./bin/importmap install` to restore the
@@ -282,8 +282,9 @@ adds behavior to it.
 - `assets/views/layouts/application.html` is the Tera layout. It links the
   stylesheet, emits the import map, and loads `application.js` as a module.
 - `assets/views/layouts/_importmap.html` is pure JSON. It tells the browser how
-  to resolve bare imports (`@hotwired/stimulus`, `dayjs`) and the
-  `controllers/` prefix. It is named `.html` because Tera only loads `*.html`.
+  to resolve bare imports (`@hotwired/stimulus`, `dayjs`) and the app prefixes
+  (`controllers/`, `lib/`). It is named `.html` because Tera only loads
+  `*.html`.
 - `assets/static/javascript/` is the app's own JavaScript, served as-is at
   `/static/javascript/`.
 - `assets/static/vendor/` holds third-party files, served at
@@ -292,6 +293,27 @@ adds behavior to it.
 - `assets/static/javascript/stimulus-loading.js` lazy-loads controllers by
   convention. `data-controller="hello"` loads
   `controllers/hello_controller.js`, with no import map edit.
+
+### Importing app modules
+
+Cross-directory imports use an import-map name, never a relative path:
+
+```js
+import BasePageController from "lib/page_controller.js"
+import { fetchJson } from "lib/api.js"
+```
+
+The `.js` extension is required. A same-directory sibling may use `./`; that is
+the only relative import allowed:
+
+```js
+import { lazyLoadControllersFrom } from "./stimulus-loading.js"
+```
+
+`./bin/importmap check` fails on `../` imports, absolute
+`/static/javascript/...` imports, and `lib/` or `controllers/` imports that
+omit `.js`. See [`docs/IMPORTMAP.md`](docs/IMPORTMAP.md) for the full
+convention, including how to add app folders and vendor packages.
 
 Native import maps are required: Chrome 89+, Firefox 108+, Safari 16.4+. No
 `es-module-shims` polyfill is included.
@@ -360,7 +382,7 @@ Other commands:
 | Command | Purpose |
 |---|---|
 | `./bin/importmap list` | show pinned packages |
-| `./bin/importmap check` | verify files, hashes, and the import map |
+| `./bin/importmap check` | verify pins, hashes, app prefixes, and app imports |
 | `./bin/importmap install` | re-download every pin from the lock |
 | `./bin/importmap unpin dayjs` | remove a pin |
 
@@ -404,9 +426,11 @@ The native `pin` command is preferred because it writes all of that for you.
 | `assets/views/layouts/_importmap.html` | pure JSON import map, updated by `bin/importmap` |
 | `assets/static/javascript/application.js` | starts Stimulus and the controller loader |
 | `assets/static/javascript/stimulus-loading.js` | lazy controller autoloader |
-| `assets/static/javascript/controllers/` | app controllers |
+| `assets/static/javascript/controllers/` | route controllers |
+| `assets/static/javascript/lib/` | shared helpers and the base page controller |
 | `assets/static/vendor/` | committed third-party ESM files |
 | `assets/static/vendor/README.md` | vendored versions and licenses |
+| `docs/IMPORTMAP.md` | import map and app import convention |
 | `bin/importmap` | pin / unpin / install / check / list helper |
 | `config/importmap.lock.json` | pinned versions, sources, and SHA-256 hashes |
 

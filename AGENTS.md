@@ -54,8 +54,10 @@ The frontend is native import maps plus Stimulus — no Node.js, no Ruby, no
 bundler, and no Turbo. Third-party JavaScript is committed under
 `assets/static/vendor/` and tracked in `config/importmap.lock.json`. App
 controllers live in `assets/static/javascript/controllers/` and lazy-load by
-naming convention. Add libraries with `./bin/importmap pin ...`; do not add a
-package manager.
+naming convention. App imports use the import map: `lib/...` and
+`controllers/...` with the `.js` extension; `./sibling.js` is allowed only
+within the same directory. Read `docs/IMPORTMAP.md` before changing imports.
+Add libraries with `./bin/importmap pin ...`; do not add a package manager.
 
 ## Styling
 
@@ -97,9 +99,8 @@ and composes the content area.
 - Use `respond_to` with `Format(respond_to)`; no duplicate `/api` controller.
 - The JSON endpoint is the authorization boundary. The shell can be public;
   never put records in the HTML response.
-- Extend `controllers/base_page_controller.js`; implement `contentHTML()` and
-  escape every value. Use URL templates from data attributes, not
-  `pathname()`.
+- Extend `lib/page_controller.js`; implement `contentHTML()` and escape every
+  value. Use URL templates from data attributes, not `pathname()`.
 - Keep the Skyfilm adaptation: no client cache, no `poll()`, no JS-rendered
   chrome, no Turbo.
 - The working demo is `/projects`; the login page sets the HttpOnly

@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-import { ApiError, fetchJson } from "../../lib/api.js"
+import { ApiError, fetchJson } from "lib/api.js"
 
 export default class extends Controller {
   static targets = ["email", "password", "submit", "error"]

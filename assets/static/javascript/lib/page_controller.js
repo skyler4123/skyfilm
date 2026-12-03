@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
-import { fetchJson } from "../lib/api.js"
-import { escapeHtml } from "../lib/html.js"
-import { t } from "../lib/i18n.js"
+import { fetchJson } from "lib/api.js"
+import { escapeHtml } from "lib/html.js"
+import { t } from "lib/i18n.js"
 
 /**
  * Fetches a page's JSON contract and composes the content target.

@@ -1,10 +1,10 @@
-import BasePageController from "../base_page_controller.js"
+import BasePageController from "lib/page_controller.js"
 
-import { ApiError, fetchJson } from "../../lib/api.js"
-import { formatDate } from "../../lib/format.js"
-import { escapeHtml } from "../../lib/html.js"
-import { t } from "../../lib/i18n.js"
-import { showToast } from "../../lib/ui.js"
+import { ApiError, fetchJson } from "lib/api.js"
+import { formatDate } from "lib/format.js"
+import { escapeHtml } from "lib/html.js"
+import { t } from "lib/i18n.js"
+import { showToast } from "lib/ui.js"
 
 /**
  * @typedef {import("../../types/ProjectsResponse").ProjectsResponse} ProjectsResponse
