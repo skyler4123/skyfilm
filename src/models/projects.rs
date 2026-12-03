@@ -1,5 +1,7 @@
+use std::path::Path;
+
 use loco_rs::prelude::*;
-use loco_rs::validation::{ModelValidationErrors, ValidationError};
+use loco_rs::storage::Storage;
 use serde::Deserialize;
 use ts_rs::TS;
 
@@ -19,24 +21,11 @@ pub struct ProjectParams {
     pub status: Option<String>,
 }
 
-fn field_error(field: &str, code: &str) -> ModelError {
-    let mut errors = std::collections::BTreeMap::new();
-    errors.insert(
-        field.to_string(),
-        vec![ValidationError {
-            code: code.to_string(),
-            message: None,
-            params: std::collections::HashMap::new(),
-        }],
-    );
-    ModelError::Validation(ModelValidationErrors { errors })
-}
-
 fn validate_status(status: &str) -> Result<(), ModelError> {
     if matches!(status, "draft" | "active" | "archived") {
         Ok(())
     } else {
-        Err(field_error("status", "invalid"))
+        Err(crate::models::field_error("status", "invalid"))
     }
 }
 
@@ -53,6 +42,27 @@ impl ActiveModelBehavior for ActiveModel {
             this.updated_at = ActiveValue::Set(chrono::Utc::now().into());
         }
         Ok(this)
+    }
+
+    /// Create the project's root folder as part of the same insert.
+    ///
+    /// SeaORM runs this inside the transaction used by `create_for_user`, so
+    /// a project can never commit without its folder. The unique index on
+    /// `folders.project_id` backs the same invariant in the database.
+    async fn after_save<C>(model: Model, db: &C, insert: bool) -> std::result::Result<Model, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        if insert {
+            super::folders::ActiveModel {
+                project_id: ActiveValue::Set(model.id),
+                name: ActiveValue::Set(super::folders::DEFAULT_NAME.to_string()),
+                ..Default::default()
+            }
+            .insert(db)
+            .await?;
+        }
+        Ok(model)
     }
 }
 
@@ -137,7 +147,7 @@ impl Model {
     ) -> ModelResult<Self> {
         let name = params.name.trim();
         if name.is_empty() {
-            return Err(field_error("name", "required"));
+            return Err(crate::models::field_error("name", "required"));
         }
         validator::Validate::validate(params)
             .map_err(|errors| ModelError::Validation(errors.into()))?;
@@ -148,7 +158,7 @@ impl Model {
             .map(str::trim)
             .filter(|value| !value.is_empty());
         if logline.is_some_and(|value| value.chars().count() > 2000) {
-            return Err(field_error("logline", "too_long"));
+            return Err(crate::models::field_error("logline", "too_long"));
         }
         let status = params.status.as_deref().unwrap_or("draft");
         validate_status(status)?;
@@ -213,7 +223,7 @@ impl Model {
         let project = Self::find_for_user(db, uid, user).await?;
         let name = params.name.trim();
         if name.is_empty() {
-            return Err(field_error("name", "required"));
+            return Err(crate::models::field_error("name", "required"));
         }
         validator::Validate::validate(params)
             .map_err(|errors| ModelError::Validation(errors.into()))?;
@@ -224,7 +234,7 @@ impl Model {
             .map(str::trim)
             .filter(|value| !value.is_empty());
         if logline.is_some_and(|value| value.chars().count() > 2000) {
-            return Err(field_error("logline", "too_long"));
+            return Err(crate::models::field_error("logline", "too_long"));
         }
         let status = params
             .status
@@ -242,17 +252,45 @@ impl Model {
 
     /// Deletes a project the user owns through organization membership.
     ///
+    /// Stored media blobs are removed before the project row. The folder and
+    /// file rows are removed by the database foreign-key cascade.
+    ///
     /// # Errors
     /// Returns `EntityNotFound` when the project is not visible to the user,
-    /// or a database error.
+    /// or a storage/database error.
     pub async fn delete_for_user(
         db: &DatabaseConnection,
+        storage: &Storage,
         uid: Uuid,
         user: &super::users::Model,
     ) -> ModelResult<()> {
         let project = Self::find_for_user(db, uid, user).await?;
+
+        if let Some(folder) = project.folder(db).await? {
+            for file in folder.files(db).await? {
+                storage
+                    .delete(Path::new(&file.storage_key))
+                    .await
+                    .map_err(ModelError::wrap)?;
+            }
+        }
+
         project.into_active_model().delete(db).await?;
         Ok(())
+    }
+
+    /// The root folder that owns this project's media files.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn folder(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Option<super::folders::Model>> {
+        Ok(super::folders::Entity::find()
+            .filter(super::folders::Column::ProjectId.eq(self.id))
+            .one(db)
+            .await?)
     }
 
     /// The organization that owns this project, when scoped to one.

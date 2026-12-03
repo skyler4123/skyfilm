@@ -1,9 +1,10 @@
 use loco_rs::prelude::*;
 
+use crate::controllers::errors::model_error_response;
 use crate::controllers::extractors::LocalUser;
+use crate::dtos::common::MessageResponse;
 use crate::dtos::projects::{
-    FieldError, MessageResponse, Pagination, ProjectEnvelope, ProjectMutationResponse,
-    ProjectSummary, ProjectsResponse, ValidationErrors,
+    Pagination, ProjectEnvelope, ProjectMutationResponse, ProjectSummary, ProjectsResponse,
 };
 use crate::models::projects::{self, ProjectParams};
 
@@ -52,7 +53,7 @@ async fn show(
         Ok(project) => format::json(ProjectEnvelope {
             project: ProjectSummary::from(&project),
         }),
-        Err(error) => error_response(error),
+        Err(error) => model_error_response(error),
     }
 }
 
@@ -67,7 +68,7 @@ async fn create(
             message: "projects-toast-created".to_string(),
             project: ProjectSummary::from(&project),
         }),
-        Err(error) => error_response(error),
+        Err(error) => model_error_response(error),
     }
 }
 
@@ -83,7 +84,7 @@ async fn update(
             message: "projects-toast-updated".to_string(),
             project: ProjectSummary::from(&project),
         }),
-        Err(error) => error_response(error),
+        Err(error) => model_error_response(error),
     }
 }
 
@@ -93,37 +94,11 @@ async fn destroy(
     Path(uid): Path<Uuid>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    match projects::Model::delete_for_user(&ctx.db, uid, &user).await {
+    match projects::Model::delete_for_user(&ctx.db, &ctx.storage, uid, &user).await {
         Ok(()) => format::json(MessageResponse {
             message: "projects-toast-deleted".to_string(),
         }),
-        Err(error) => error_response(error),
-    }
-}
-
-fn error_response(error: ModelError) -> Result<Response> {
-    match error {
-        ModelError::Validation(errors) => {
-            let mut fields = Vec::new();
-            for (field, list) in errors.errors {
-                for error in list {
-                    fields.push(FieldError {
-                        field: field.clone(),
-                        code: error.code,
-                    });
-                }
-            }
-            format::render()
-                .status(422)
-                .json(ValidationErrors { errors: fields })
-        }
-        ModelError::EntityNotFound => format::render().status(404).json(ValidationErrors {
-            errors: vec![FieldError {
-                field: "base".to_string(),
-                code: "not_found".to_string(),
-            }],
-        }),
-        error => Err(error.into()),
+        Err(error) => model_error_response(error),
     }
 }
 

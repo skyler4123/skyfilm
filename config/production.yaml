@@ -39,6 +39,8 @@ server:
   host: <%= get_env(name="HOST") %>
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
+    limit_payload:
+      body_limit: 100mb
     static:
       enable: true
       must_exist: true
@@ -116,6 +118,13 @@ database:
   dangerously_truncate: false
   # Recreating schema when application loaded.  This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_recreate: false
+
+# Local media storage. In production, point this at a persistent volume;
+# losing the directory loses every uploaded attachment even though the
+# database rows survive.
+storage:
+  kind: Local
+  path: <%= get_env(name="STORAGE_PATH", default="storage") %>
 
 # Authentication Configuration
 auth:

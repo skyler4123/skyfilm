@@ -7,3 +7,7 @@ mod presets;
 mod projects;
 mod shots;
 mod users;
+
+mod folders;
+
+mod files;

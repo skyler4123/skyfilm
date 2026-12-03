@@ -84,6 +84,15 @@ naming convention. App imports use the import map: `lib/...` and
 within the same directory. Read `docs/IMPORTMAP.md` before changing imports.
 Add libraries with `./bin/importmap pin ...`; do not add a package manager.
 
+## Media storage
+
+Every project owns exactly one root `Folder`, created by the project model, and
+each `File` row represents one stored blob (image, audio, or video). Files go
+through `ctx.storage` — Loco's Active Storage equivalent — never `std::fs`.
+Deleting a project removes its stored blobs. Keep `files`/`folders` separate
+from the existing `assets`/`asset_versions` tables. Read
+`docs/MEDIA_FILES.md` before changing the schema, routes, or storage config.
+
 ## Styling
 
 Colors are defined once in `assets/tailwind/input.css` and exposed as semantic

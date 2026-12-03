@@ -26,6 +26,10 @@ server:
   host: http://localhost
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
+    # Media uploads are capped here, including multipart overhead. Large video
+    # files still fit; the handler buffers one file in memory for now.
+    limit_payload:
+      body_limit: 100mb
     static:
       enable: true
       must_exist: true
@@ -105,6 +109,12 @@ database:
   dangerously_truncate: false
   # Recreating schema when application loaded.  This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_recreate: false
+
+# Local media storage (Loco's Active Storage equivalent). Files land under
+# this directory as projects/{project_uid}/{folder_uid}/{file_uid}.{ext}.
+storage:
+  kind: Local
+  path: storage/development
 
 # Authentication Configuration
 auth:

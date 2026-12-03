@@ -269,6 +269,25 @@ resolved user. In the current local stage that user comes from Init, so open
 path. Read [`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file layout,
 i18n dictionary, and definition of done.
 
+### Media files and project folders
+
+Every project owns one root folder (`Files`), created in the same transaction
+as the project. Uploaded images, audio, and video are stored through Loco's
+storage abstraction under the configured local root (`storage/development`,
+`storage/test`, or `storage`); the database keeps the metadata, checksum, MIME
+type, and storage key.
+
+- `GET /projects/{uid}/folder` — folder and paginated files
+- `POST /projects/{uid}/folder/files` — multipart upload, field `file`
+- `GET /files/{uid}` — file metadata
+- `GET /files/{uid}/content` — stored bytes
+- `DELETE /files/{uid}` — metadata and blob
+
+Deleting a project removes its folder, files, and stored blobs. These tables
+are separate from the existing `assets` / `asset_versions` model. Read
+[`docs/MEDIA_FILES.md`](docs/MEDIA_FILES.md) for the schema, storage layout,
+limits, validation rules, and curl examples using `sample/`.
+
 ### Production
 
 ```sh

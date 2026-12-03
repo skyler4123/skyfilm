@@ -7,6 +7,8 @@ pub use super::assets::Entity as Assets;
 pub use super::assets_shots_link::Entity as AssetsShotsLink;
 pub use super::camera_preset_versions::Entity as CameraPresetVersions;
 pub use super::camera_presets::Entity as CameraPresets;
+pub use super::files::Entity as Files;
+pub use super::folders::Entity as Folders;
 pub use super::organization_memberships::Entity as OrganizationMemberships;
 pub use super::organizations::Entity as Organizations;
 pub use super::production_events::Entity as ProductionEvents;

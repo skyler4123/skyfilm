@@ -79,6 +79,14 @@ one local creator and leaves the schema ready for teams later.
 Do not add a `projects.user_id` column to model the current single user. User
 access already flows through organization membership.
 
+Every project also owns one root `Folder` named `Files`, created by the
+project model's `after_save` hook in the same transaction. Uploaded media
+(`File` rows) belongs to that folder and therefore to the project; deleting the
+project removes the stored blobs and the folder/file rows. Read
+[`MEDIA_FILES.md`](MEDIA_FILES.md) for that contract. Projects created before
+this feature have no folder; reset the pre-release database instead of
+backfilling.
+
 ## Future auth
 
 When real authentication is enabled:
@@ -104,6 +112,8 @@ point; they were intentionally left in place.
 - `tests/system/projects.rs` opens `/projects` without login and exercises the
   full CRUD flow; a separate smoke test confirms `/login` still renders.
 - `tests/requests/page.rs` asserts `/` redirects to `/projects`.
+- `tests/models/files.rs`, `tests/models/folders.rs`, and
+  `tests/requests/files.rs` cover project folders and stored media.
 
 ## Non-goals
 
