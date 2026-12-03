@@ -132,6 +132,10 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 | `bin/dev` | single-terminal process runner |
 | `bin/setup-tailwind` | downloads the standalone Tailwind CLI |
 | `bin/build-css` | minified production build |
+| `DESIGN.md` | design-system policy for translating mockups |
+| `mockups/` | design-team mockups and intake notes; never served or scanned |
+| `assets/views/design/kitchen_sink.html` | canonical snippet catalog at `/design` |
+| `tests/styling.rs` | design-token guard |
 
 ### Tailwind source
 
@@ -183,6 +187,31 @@ Font License), declared with `@font-face` in `input.css`, and preloaded in
 (`_theme_toggle.html`) is driven by `darkmode_controller.js`; an explicit
 choice is stored under `skyfilm-theme`, and without one the page follows the
 operating system.
+
+### Working with design mockups
+
+The full policy is [`DESIGN.md`](DESIGN.md). The short version: a mockup is a
+picture of intent, not a source of values. Map its colors to the existing
+semantic tokens, rebuild its controls from the canonical snippets, and do not
+copy its palette, fonts, Tailwind config, or custom CSS.
+
+- Put mockups in `mockups/` at the repo root. Do not put them under
+  `assets/views`; Tailwind scans that directory and Tera could serve them.
+- Browse the canonical snippets at `/design`, served from
+  `assets/views/design/kitchen_sink.html`. New pages copy from there; add a
+  genuinely new repeated pattern there first.
+- `tests/styling.rs` guards the views, app JavaScript, and Rust against raw
+  palette classes, arbitrary colors, `dark:` color overrides, and literal
+  inline colors.
+
+Before calling a mockup done:
+
+```sh
+./bin/build-css
+cargo test --test styling
+cargo test
+./bin/test-e2e
+```
 
 ### Production
 

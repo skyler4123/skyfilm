@@ -1,0 +1,7 @@
+# Editable design sources are large and change often. Commit the exported
+# mockup (PNG/PDF) and the intake note instead.
+*.fig
+*.sketch
+*.psd
+*.ai
+*.zip

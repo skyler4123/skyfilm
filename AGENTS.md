@@ -73,10 +73,26 @@ the `.dark` class on `<html>`, controlled by the pre-paint script in
 `application.html` and `darkmode_controller.js`. After editing `input.css`,
 run `./bin/build-css` (or keep `./bin/dev` running).
 
+## Design system and mockups
+
+Read **`DESIGN.md`** before translating any design mockup. A mockup is a
+picture of intent, not a source of values: map its colors to the existing
+tokens, then rebuild its controls from the canonical snippets.
+
+- Put mockups in `mockups/`, never under `assets/views`.
+- `/design` is the kitchen sink at `assets/views/design/kitchen_sink.html`.
+  Copy from it; add a genuinely new repeated pattern there first.
+- Only semantic tokens are allowed. `tests/styling.rs` rejects raw palette
+  classes, arbitrary colors, `dark:` color overrides, and literal inline
+  colors.
+- Keep dark mode as-is: `skyfilm-theme` plus the system fallback.
+
 ## Before you call it done
 
 ```sh
 ./bin/importmap check
+./bin/build-css
+cargo test --test styling
 cargo fmt --all
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
