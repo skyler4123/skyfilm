@@ -15,7 +15,17 @@ use std::path::Path;
 
 #[allow(unused_imports)]
 use crate::{
-    controllers, initializers, models::_entities::users, tasks, workers::downloader::DownloadWorker,
+    controllers, initializers,
+    models::_entities::{
+        action_usage_events, asset_versions, asset_versions_shot_versions_link, assets,
+        assets_shots_link, camera_preset_versions, camera_presets, organization_memberships,
+        organizations, production_events, projects, prompt_preset_versions, prompt_presets,
+        render_adapter_configs, scenes, script_elements, shot_version_outputs,
+        shot_version_outputs_shot_versions_link, shot_versions, shots, shots_script_elements_link,
+        storage_usage_snapshots, users,
+    },
+    tasks,
+    workers::downloader::DownloadWorker,
 };
 
 pub struct App;
@@ -66,6 +76,28 @@ impl Hooks for App {
         tasks.register(tasks::user_delete::UserDelete);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        truncate_table(&ctx.db, action_usage_events::Entity).await?;
+        truncate_table(&ctx.db, storage_usage_snapshots::Entity).await?;
+        truncate_table(&ctx.db, production_events::Entity).await?;
+        truncate_table(&ctx.db, render_adapter_configs::Entity).await?;
+        truncate_table(&ctx.db, shot_version_outputs_shot_versions_link::Entity).await?;
+        truncate_table(&ctx.db, asset_versions_shot_versions_link::Entity).await?;
+        truncate_table(&ctx.db, assets_shots_link::Entity).await?;
+        truncate_table(&ctx.db, shots_script_elements_link::Entity).await?;
+        truncate_table(&ctx.db, shot_version_outputs::Entity).await?;
+        truncate_table(&ctx.db, shot_versions::Entity).await?;
+        truncate_table(&ctx.db, shots::Entity).await?;
+        truncate_table(&ctx.db, prompt_preset_versions::Entity).await?;
+        truncate_table(&ctx.db, prompt_presets::Entity).await?;
+        truncate_table(&ctx.db, camera_preset_versions::Entity).await?;
+        truncate_table(&ctx.db, camera_presets::Entity).await?;
+        truncate_table(&ctx.db, script_elements::Entity).await?;
+        truncate_table(&ctx.db, asset_versions::Entity).await?;
+        truncate_table(&ctx.db, assets::Entity).await?;
+        truncate_table(&ctx.db, scenes::Entity).await?;
+        truncate_table(&ctx.db, projects::Entity).await?;
+        truncate_table(&ctx.db, organization_memberships::Entity).await?;
+        truncate_table(&ctx.db, organizations::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
         Ok(())
     }
