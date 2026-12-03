@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ locale | default(value="en") }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,7 +32,16 @@
   <script type="module" src="/static/javascript/application.js"></script>
 </head>
 <body class="min-h-screen bg-background font-sans text-foreground antialiased">
+  <noscript>
+    <p class="border-b border-warning/20 bg-warning/10 px-4 py-2 text-center text-sm text-warning">
+      {{ t(key="javascript-required", lang="en-US") }}
+    </p>
+  </noscript>
+
   {% block content %}{% endblock %}
+
+  <div id="toast-root" class="pointer-events-none fixed bottom-20 right-4 z-50 flex flex-col gap-2" aria-live="polite" aria-atomic="true"></div>
+
   {% include "layouts/_theme_toggle.html" %}
 </body>
 </html>

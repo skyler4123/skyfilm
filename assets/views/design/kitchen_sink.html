@@ -21,8 +21,10 @@
     <a href="#forms" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Forms</a>
     <a href="#badges" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Badges</a>
     <a href="#tables" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Tables</a>
+    <a href="#pagination" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Pagination</a>
     <a href="#states" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">States</a>
     <a href="#overlay" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Overlay</a>
+    <a href="#dialog" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Dialog</a>
     <a href="#icons" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Icons</a>
     <a href="#patterns" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Patterns</a>
   </nav>
@@ -332,6 +334,27 @@
     </div>
   </section>
 
+  <section id="pagination" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Pagination</h2>
+      <p class="text-sm text-muted-foreground">The footer sits under the table inside the same card. Disable the edge buttons.</p>
+    </div>
+
+    <div class="rounded-xl border border-line bg-card">
+      <div class="flex flex-col gap-3 px-6 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <span>Total: 42 · Page 1 / 3</span>
+        <div class="flex gap-2">
+          <button type="button" disabled class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
+            Previous
+          </button>
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="states" class="space-y-4">
     <div class="space-y-1">
       <h2 class="text-xl font-bold text-foreground">Empty, loading, and error</h2>
@@ -358,6 +381,16 @@
           <div class="h-3 w-full rounded bg-muted animate-pulse"></div>
           <div class="h-3 w-5/6 rounded bg-muted animate-pulse"></div>
           <div class="h-3 w-2/3 rounded bg-muted animate-pulse"></div>
+        </div>
+      </div>
+      <div class="rounded-xl border border-line bg-card p-4">
+        <p class="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Sign in required</p>
+        <div class="flex flex-col items-center justify-center gap-3 py-6 text-center">
+          <p class="text-sm font-medium text-foreground">Sign in to see projects</p>
+          <p class="max-w-xs text-xs text-muted-foreground">This page loads its records from a protected JSON endpoint.</p>
+          <a href="/login?return_to=/projects" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            Sign in
+          </a>
         </div>
       </div>
       <div class="rounded-xl border border-line bg-card p-4">
@@ -419,6 +452,35 @@
         </div>
         <p class="text-xs text-muted-foreground">Use the inverse surface for tooltips, neutral toasts, and dark floating actions. Use the modal shell only when the page truly blocks other work.</p>
       </div>
+    </div>
+  </section>
+
+  <section id="dialog" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Native dialog</h2>
+      <p class="text-sm text-muted-foreground">Tera renders the shell; Stimulus calls `showModal()`. The backdrop uses `bg-overlay`.</p>
+    </div>
+
+    <div class="rounded-xl border border-line bg-card p-6">
+      <dialog open class="w-full max-w-md rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay">
+        <div class="border-b border-line p-6">
+          <h3 class="text-lg font-bold text-foreground">Edit project</h3>
+        </div>
+        <div class="space-y-4 p-6">
+          <div class="space-y-1.5">
+            <label for="sink-dialog-name" class="text-sm font-medium text-foreground">Name</label>
+            <input id="sink-dialog-name" type="text" value="Apollo" class="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary">
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 border-t border-line p-6">
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            Cancel
+          </button>
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            Save
+          </button>
+        </div>
+      </dialog>
     </div>
   </section>
 

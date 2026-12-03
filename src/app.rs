@@ -64,6 +64,8 @@ impl Hooks for App {
             .add_route(controllers::auth::routes())
             .add_route(controllers::design::routes())
             .add_route(controllers::page::routes())
+            .add_route(controllers::projects::routes())
+            .add_route(controllers::session::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(DownloadWorker::build(ctx)).await?;

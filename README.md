@@ -133,8 +133,10 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 | `bin/setup-tailwind` | downloads the standalone Tailwind CLI |
 | `bin/build-css` | minified production build |
 | `DESIGN.md` | design-system policy for translating mockups |
+| `SHELL_FIRST.md` | HTML shell + JSON page contract for dynamic pages |
 | `mockups/` | design-team mockups and intake notes; never served or scanned |
 | `assets/views/design/kitchen_sink.html` | canonical snippet catalog at `/design` |
+| `assets/views/projects/index.html` | Shell-First projects demo at `/projects` |
 | `tests/styling.rs` | design-token guard |
 
 ### Tailwind source
@@ -212,6 +214,33 @@ cargo test --test styling
 cargo test
 ./bin/test-e2e
 ```
+
+### Shell-First pages
+
+Dynamic pages use the Shell-First pattern documented in
+[`SHELL_FIRST.md`](SHELL_FIRST.md): **HTML is the shell; JSON is the page.**
+Tera renders the layout, page header, primary action, and skeleton; a Stimulus
+page controller fetches the same route's JSON and composes the content area.
+
+The working demo is `/projects`:
+
+- `GET /projects` — Tera shell and skeleton, no records
+- `GET /projects.json` — protected, organization-scoped JSON
+- `GET/PATCH/DELETE /projects/{uid}.json` — show, update, delete
+- `POST /projects.json` — create
+- `/login` / `/logout` — HttpOnly JWT cookie
+
+`respond_to` is enabled in every config, and the `Format` extractor picks the
+HTML or JSON branch in one handler. The base controller is
+`assets/static/javascript/controllers/base_page_controller.js`; helpers live in
+`assets/static/javascript/lib/`. Generated ts-rs bindings live in
+`assets/static/javascript/types/`.
+
+There is no client cache, `poll()`, JS-rendered chrome, or Turbo. The shell is
+public; the JSON endpoint is the authorization boundary. After
+`cargo loco db seed`, sign in at `/login` with `user1@example.com` /
+`12341234`. Read [`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file
+layout, i18n dictionary, and definition of done.
 
 ### Production
 

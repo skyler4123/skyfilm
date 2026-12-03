@@ -87,6 +87,27 @@ tokens, then rebuild its controls from the canonical snippets.
   colors.
 - Keep dark mode as-is: `skyfilm-theme` plus the system fallback.
 
+## Shell-First pages
+
+Read **`SHELL_FIRST.md`** before building a dynamic page. The rule is: **HTML is
+the shell; JSON is the page.** Tera renders the layout, page header, primary
+action, and skeleton; a Stimulus page controller fetches the same route's JSON
+and composes the content area.
+
+- Use `respond_to` with `Format(respond_to)`; no duplicate `/api` controller.
+- The JSON endpoint is the authorization boundary. The shell can be public;
+  never put records in the HTML response.
+- Extend `controllers/base_page_controller.js`; implement `contentHTML()` and
+  escape every value. Use URL templates from data attributes, not
+  `pathname()`.
+- Keep the Skyfilm adaptation: no client cache, no `poll()`, no JS-rendered
+  chrome, no Turbo.
+- The working demo is `/projects`; the login page sets the HttpOnly
+  `skyfilm_token` cookie. Generated ts-rs types live in
+  `assets/static/javascript/types/`.
+- Every Shell-First page needs loading, empty, error, and 401 states plus
+  request and e2e coverage.
+
 ## Before you call it done
 
 ```sh

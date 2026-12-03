@@ -6,3 +6,4 @@
 mod design;
 mod harness;
 mod home;
+mod projects;

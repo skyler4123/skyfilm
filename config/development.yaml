@@ -34,6 +34,11 @@ server:
         uri: "/static"
         path: "assets/static"
       fallback: "assets/static/404.html"
+    # One route, two representations: /projects.json runs the /projects action
+    # with the JSON format selected.
+    respond_to:
+      enable: true
+      extension: true
     # Refuses cross-site form posts (Rails' protect_from_forgery).
     forgery_protection:
       enable: true
@@ -119,3 +124,7 @@ auth:
     # `from:` is one of Bearer, Cookie, Query. Cookie and Query also take a
     # `name:`. A YAML list of these tries each in order and uses the first
     # that yields a token. See https://loco.rs/docs/how-to/jwt-locations
+    location:
+      - from: Bearer
+      - from: Cookie
+        name: skyfilm_token

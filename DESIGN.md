@@ -100,9 +100,11 @@ and `.dark`. Nothing else.
    mockup introduces a genuinely new repeated pattern, add it to the kitchen
    sink first, then use it.
 6. **Build semantic HTML first** (`main`, `section`, `table`, `label`), then
-   utilities. Markup lives in Tera; avoid classes in Rust.
-7. **Wire real data.** No hardcoded mockup numbers. Empty, loading, and error
-   states are part of the page.
+   utilities. Markup lives in Tera; avoid classes in Rust. If the page body is
+   highly dynamic, follow [`SHELL_FIRST.md`](SHELL_FIRST.md): Tera owns the
+   shell, JSON owns the page.
+7. **Wire real data.** No hardcoded mockup numbers. Empty, loading, error, and
+   sign-in states are part of the page.
 8. **Dark check.** If you need `dark:` for a color, a token is missing or a raw
    color slipped in. Fix the token, not the template.
 9. **Responsive check at 360 / 768 / 1280.** Tables become cards or scroll;
@@ -228,6 +230,21 @@ Swap `success` for `warning` / `danger` / `info`. Neutral is
 At 360px, either scroll the table (the wrapper above) or render the same rows
 as cards. Never shrink text to make a desktop table fit.
 
+### Pagination footer
+
+```html
+<div class="flex flex-col gap-3 border-t border-line px-6 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+  <span>Total: 42 · Page 1 / 3</span>
+  <div class="flex gap-2">
+    <button type="button" disabled class="…secondary button… disabled:cursor-not-allowed disabled:opacity-50">Previous</button>
+    <button type="button" class="…secondary button…">Next</button>
+  </div>
+</div>
+```
+
+The footer lives inside the table card. Disable the edge buttons instead of
+hiding them.
+
 ### Empty state
 
 ```html
@@ -242,6 +259,20 @@ as cards. Never shrink text to make a desktop table fit.
 Skyfilm uses inline Heroicons, so keep the element and classes; swap the SVG
 path. No icon font.
 
+### Sign-in required state
+
+Use the empty-state layout with a primary action that links to the sign-in
+page. This is what a Shell-First page renders when its protected JSON endpoint
+returns 401.
+
+```html
+<div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center">
+  <h2 class="text-lg font-bold text-foreground">Sign in to see projects</h2>
+  <p class="mt-1 max-w-md text-sm text-muted-foreground">This page loads its records from a protected JSON endpoint.</p>
+  <a href="/login?return_to=/projects" class="…primary button…">Sign in</a>
+</div>
+```
+
 ### Loading state
 
 ```html
@@ -255,15 +286,17 @@ path. No icon font.
 ### Modal shell
 
 ```html
-<div class="bg-card border border-line rounded-xl">
+<dialog class="w-full max-w-lg rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay">
   <div class="p-6 border-b border-line">…</div>
   <div class="p-6 space-y-4">…</div>
   <div class="p-6 border-t border-line flex justify-end gap-3">…</div>
-</div>
+</dialog>
 ```
 
-Scrim: `bg-overlay`; text on the scrim: `text-overlay-foreground`. When wired,
-use `role="dialog"`, `aria-modal="true"`, and a focus trap.
+Use a native `<dialog>` and `showModal()`; the backdrop is
+`backdrop:bg-overlay`. A static shell uses
+`bg-card border border-line rounded-xl`. Scrim: `bg-overlay`; text on the
+scrim: `text-overlay-foreground`. The native dialog provides the focus trap.
 
 ### Inverse surface
 

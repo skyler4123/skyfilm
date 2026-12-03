@@ -30,6 +30,11 @@ server:
         uri: "/static"
         path: "assets/static"
       fallback: "assets/static/404.html"
+    # One route, two representations: /projects.json runs the /projects action
+    # with the JSON format selected.
+    respond_to:
+      enable: true
+      extension: true
     # Refuses cross-site form posts (Rails' protect_from_forgery).
     forgery_protection:
       enable: true
@@ -97,4 +102,8 @@ auth:
     # Secret key for token generation and verification
     secret: gzr2aMYdunodl4jkEjhE
     # Token expiration time in seconds
-    expiration: 604800 # 7 days
+    expiration: 604800
+    location:
+      - from: Bearer
+      - from: Cookie
+        name: skyfilm_token # 7 days

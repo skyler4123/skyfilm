@@ -22,6 +22,7 @@ fn renders_home_view_with_i18n() {
 
     let view = engines::TeraView::build_with_post_process(move |tera| {
         tera.register_function("t", FluentLoader::new(loader.clone()));
+        skyfilm::initializers::view_engine::register_filters(tera);
         Ok(())
     })
     .expect("view engine should build");

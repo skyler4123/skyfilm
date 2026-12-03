@@ -13,6 +13,10 @@ use std::sync::OnceLock;
 
 pub static EMAIL_DOMAIN_RE: OnceLock<Regex> = OnceLock::new();
 
+/// The `HttpOnly` cookie that carries the same JWT as the API's Bearer token.
+/// It keeps browser page requests and their JSON fetches on one auth boundary.
+pub const AUTH_COOKIE_NAME: &str = "skyfilm_token";
+
 fn get_allow_email_domain_re() -> &'static Regex {
     EMAIL_DOMAIN_RE.get_or_init(|| {
         Regex::new(r"@example\.com$|@gmail\.com$").expect("Failed to compile regex")
@@ -155,7 +159,16 @@ async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -
         .generate_jwt(&jwt_secret.secret, jwt_secret.expiration)
         .or_else(|_| unauthorized("unauthorized!"))?;
 
-    format::json(LoginResponse::new(&user, &token))
+    let cookie = cookie::Cookie::build((AUTH_COOKIE_NAME, token.clone()))
+        .path("/")
+        .http_only(true)
+        .same_site(cookie::SameSite::Lax)
+        .secure(ctx.config.server.host.starts_with("https://"))
+        .build();
+
+    format::render()
+        .cookies(&[cookie])?
+        .json(LoginResponse::new(&user, &token))
 }
 
 #[debug_handler]
