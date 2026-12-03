@@ -15,24 +15,28 @@ fn importmap_json(html: &str) -> &str {
     &html[start..end]
 }
 
-/// The server-side rendered root page.
-///
-/// This asserts the whole path end to end — route, `ViewEngine` extractor,
-/// Tera lookup, i18n function, layout inheritance, and the import map.
+/// The root URL sends the browser into the app, and the projects shell still
+/// carries the layout and import map the client needs.
 #[tokio::test]
 #[serial]
-async fn can_get_home_page() {
+async fn root_redirects_to_projects() {
     request::<App, _, _>(|request, _ctx| async move {
         let res = request.get("/").await;
 
+        assert!(res.status_code().is_redirection());
+        assert_eq!(
+            res.headers()
+                .get("location")
+                .expect("redirect should have a location")
+                .to_str()
+                .expect("location should be text"),
+            "/projects"
+        );
+
+        let res = request.get("/projects").content_type("text/html").await;
         assert_eq!(res.status_code(), 200);
         let text = res.text();
-        assert!(
-            text.contains("Hello World"),
-            "expected the rendered view, got: {text}"
-        );
-        assert!(text.contains(r#"data-controller="hello""#));
-        assert!(text.contains(r#"data-controller="date""#));
+        assert!(text.contains(r#"data-controller="projects--index""#));
         assert!(text.contains("/static/javascript/application.js"));
 
         let importmap: serde_json::Value =

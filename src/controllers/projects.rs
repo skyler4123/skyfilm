@@ -1,69 +1,54 @@
 use loco_rs::prelude::*;
 
-use crate::controllers::extractors::OptionalJWT;
+use crate::controllers::extractors::LocalUser;
 use crate::dtos::projects::{
     FieldError, MessageResponse, Pagination, ProjectEnvelope, ProjectMutationResponse,
     ProjectSummary, ProjectsResponse, ValidationErrors,
 };
-use crate::models::{
-    projects::{self, ProjectParams},
-    users,
-};
+use crate::models::projects::{self, ProjectParams};
 
 /// The Shell-First projects page.
 ///
-/// HTML gets the shell only; JSON gets the records. The shell is public, but
-/// the JSON branch is the authorization boundary: no valid JWT means 401 and
-/// the page controller renders a sign-in prompt.
+/// HTML gets the shell only; JSON gets the records. The JSON branch scopes
+/// every query to the resolved local user. While Skyfilm is pre-release,
+/// `LocalUser` always resolves the default user created by Init; the login
+/// feature is kept for future auth work but is not on the app path.
 #[debug_handler]
 async fn index(
     Format(respond_to): Format,
-    OptionalJWT(auth): OptionalJWT,
+    LocalUser(user): LocalUser,
     ViewEngine(v): ViewEngine<TeraView>,
     Query(pagination): Query<query::PaginationQuery>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let json_data = if matches!(&respond_to, RespondTo::Json) {
-        let Some(auth) = auth else {
-            return unauthorized("sign_in_required");
-        };
-        let Ok(user) = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await else {
-            return unauthorized("sign_in_required");
-        };
+    if matches!(&respond_to, RespondTo::Json) {
         let page = projects::Model::list_for_user(&ctx.db, &user, &pagination).await?;
 
-        Some(ProjectsResponse {
+        return format::json(ProjectsResponse {
             projects: page.page.iter().map(ProjectSummary::from).collect(),
             pagination: Pagination::from(page.meta),
-        })
-    } else {
-        None
-    };
+        });
+    }
 
-    format::respond_to(&respond_to)
-        .html(|| {
-            format::render().view(
-                &v,
-                "projects/index.html",
-                data!({
-                    "locale": "en-US",
-                    "json_url": "/projects.json",
-                    "member_url_template": "/projects/{uid}.json",
-                    "login_url": "/login?return_to=/projects",
-                }),
-            )
-        })
-        .json(|| json_data.map_or_else(|| unauthorized("sign_in_required"), format::json))
-        .render()
+    format::render().view(
+        &v,
+        "projects/index.html",
+        data!({
+            "locale": "en-US",
+            "json_url": "/projects.json",
+            "member_url_template": "/projects/{uid}.json",
+            "login_url": "/login?return_to=/projects",
+        }),
+    )
 }
 
 #[debug_handler]
 async fn show(
-    auth: auth::JWTWithUser<users::Model>,
+    LocalUser(user): LocalUser,
     Path(uid): Path<Uuid>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    match projects::Model::find_for_user(&ctx.db, uid, &auth.user).await {
+    match projects::Model::find_for_user(&ctx.db, uid, &user).await {
         Ok(project) => format::json(ProjectEnvelope {
             project: ProjectSummary::from(&project),
         }),
@@ -73,11 +58,11 @@ async fn show(
 
 #[debug_handler]
 async fn create(
-    auth: auth::JWTWithUser<users::Model>,
+    LocalUser(user): LocalUser,
     State(ctx): State<AppContext>,
     Json(params): Json<ProjectParams>,
 ) -> Result<Response> {
-    match projects::Model::create_for_user(&ctx.db, &auth.user, &params).await {
+    match projects::Model::create_for_user(&ctx.db, &user, &params).await {
         Ok(project) => format::render().status(201).json(ProjectMutationResponse {
             message: "projects-toast-created".to_string(),
             project: ProjectSummary::from(&project),
@@ -88,12 +73,12 @@ async fn create(
 
 #[debug_handler]
 async fn update(
-    auth: auth::JWTWithUser<users::Model>,
+    LocalUser(user): LocalUser,
     Path(uid): Path<Uuid>,
     State(ctx): State<AppContext>,
     Json(params): Json<ProjectParams>,
 ) -> Result<Response> {
-    match projects::Model::update_for_user(&ctx.db, uid, &auth.user, &params).await {
+    match projects::Model::update_for_user(&ctx.db, uid, &user, &params).await {
         Ok(project) => format::json(ProjectMutationResponse {
             message: "projects-toast-updated".to_string(),
             project: ProjectSummary::from(&project),
@@ -104,11 +89,11 @@ async fn update(
 
 #[debug_handler]
 async fn destroy(
-    auth: auth::JWTWithUser<users::Model>,
+    LocalUser(user): LocalUser,
     Path(uid): Path<Uuid>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    match projects::Model::delete_for_user(&ctx.db, uid, &auth.user).await {
+    match projects::Model::delete_for_user(&ctx.db, uid, &user).await {
         Ok(()) => format::json(MessageResponse {
             message: "projects-toast-deleted".to_string(),
         }),

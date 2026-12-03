@@ -1,4 +1,5 @@
 mod assets;
+mod init;
 mod links;
 mod organizations;
 mod platform;

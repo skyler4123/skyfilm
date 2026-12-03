@@ -1,48 +1,16 @@
 use serial_test::serial;
-use skyfilm::models::users::{self, RegisterParams};
 use thirtyfour::prelude::*;
 
 use crate::harness::run_test;
 
-const EMAIL: &str = "e2e-projects@example.com";
-const PASSWORD: &str = "password123";
 const XSS_NAME: &str = r#"<img src=x onerror="window.__xss=1">"#;
 
 #[tokio::test]
 #[serial]
-async fn projects_page_handles_auth_crud_escaping_and_sign_out() {
+async fn projects_page_works_without_login_and_handles_crud_and_escaping() {
     Box::pin(run_test(|driver, ctx| async move {
-        users::Model::create_with_password(
-            &ctx.ctx.db,
-            &RegisterParams {
-                name: "E2E Director".to_string(),
-                email: EMAIL.to_string(),
-                password: PASSWORD.to_string(),
-            },
-        )
-        .await
-        .expect("the test user should be created");
-
+        // No login step: app routes resolve the default user from Init.
         driver.goto(ctx.url("/projects")).await?;
-        wait_for_testid(&driver, "projects-sign-in").await;
-        wait_for_testid(&driver, "projects-sign-in-link")
-            .await
-            .click()
-            .await?;
-
-        wait_for_testid(&driver, "login-email")
-            .await
-            .send_keys(EMAIL)
-            .await?;
-        wait_for_testid(&driver, "login-password")
-            .await
-            .send_keys(PASSWORD)
-            .await?;
-        wait_for_css(&driver, "[data-auth--login-ready='true']").await;
-        wait_for_testid(&driver, "login-submit")
-            .await
-            .click()
-            .await?;
         wait_for_testid(&driver, "projects-empty").await;
         wait_for_testid(&driver, "projects-empty-create")
             .await
@@ -118,14 +86,26 @@ async fn projects_page_handles_auth_crud_escaping_and_sign_out() {
 
         wait_for_testid(&driver, "projects-empty").await;
 
-        wait_for_testid(&driver, "sign-out").await.click().await?;
-        wait_for_testid(&driver, "login-email").await;
-
-        driver.goto(ctx.url("/projects")).await?;
-        wait_for_testid(&driver, "projects-sign-in").await;
+        driver.refresh().await?;
+        wait_for_testid(&driver, "projects-empty").await;
 
         Ok(())
     }))
+    .await;
+}
+
+/// The login feature stays in the app even though it is not on the app path.
+#[tokio::test]
+#[serial]
+async fn login_page_still_renders() {
+    run_test(|driver, ctx| async move {
+        driver.goto(ctx.url("/login")).await?;
+        wait_for_testid(&driver, "login-email").await;
+        wait_for_testid(&driver, "login-password").await;
+        wait_for_testid(&driver, "login-submit").await;
+
+        Ok(())
+    })
     .await;
 }
 
@@ -139,18 +119,6 @@ async fn wait_for_testid(driver: &WebDriver, testid: &str) -> WebElement {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     panic!("timed out waiting for data-testid={testid}");
-}
-
-async fn wait_for_css(driver: &WebDriver, selector: &str) {
-    for _ in 0..100 {
-        if let Ok(element) = driver.query(By::Css(selector)).nowait().single().await {
-            if element.is_displayed().await.unwrap_or(false) {
-                return;
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    }
-    panic!("timed out waiting for CSS selector {selector}");
 }
 
 async fn wait_for_row_text(driver: &WebDriver, text: &str) {

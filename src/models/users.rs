@@ -5,7 +5,25 @@ use serde::{Deserialize, Serialize};
 use serde_json::Map;
 use uuid::Uuid;
 
-pub use super::_entities::users::{self, ActiveModel, Entity, Model};
+pub use super::_entities::users::{self, ActiveModel, Column, Entity, Model};
+
+/// Email of the local default user created by Init.
+pub const DEFAULT_EMAIL: &str = "user1@example.com";
+
+/// Display name of the local default user created by Init.
+pub const DEFAULT_NAME: &str = "user1";
+
+/// Local-only password for the default user. The login feature remains in the
+/// app for future auth work, but the current app path does not require it.
+pub const DEFAULT_PASSWORD: &str = "12341234";
+
+/// Stable public id for the default user. Init writes it after the insert, so
+/// tests and local tooling can identify the user without depending on a
+/// generated UUID.
+pub const DEFAULT_PID: Uuid = Uuid::from_u128(0x1111_1111_1111_1111_1111_1111_1111_1111);
+
+/// Stable API key for the default user, matching the old seed fixture.
+pub const DEFAULT_API_KEY: &str = "lo-95ec80d7-cb60-4b70-9b4b-9ef74cb88758";
 
 pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;

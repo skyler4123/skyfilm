@@ -12,6 +12,29 @@ Skyfilm is built first for one creator working locally on their own machine:
 free to use, fast to iterate, and focused on validating the end-to-end
 production workflow before taking on external infrastructure or monetization.
 
+### Default organization and user (Init)
+
+On every server start, an idempotent initializer ensures the app has:
+
+- a default organization, `Skyfilm Studio` (slug `skyfilm-studio`)
+- a default user, `user1@example.com` / `12341234`
+- an `owner` membership linking the two
+
+If the records already exist, Init leaves them alone. Every project is created
+in the default organization, and the app acts as the default user. Open
+`/projects` directly; no login is required. See
+[`docs/INIT.md`](docs/INIT.md) for the full contract.
+
+The login page and JWT API remain at `/login` and `/api/auth/*` for future auth
+work, but they are not part of the current app path.
+
+### Pre-release data policy
+
+Skyfilm has not shipped. There is no old data to preserve: delete the local
+SQLite file and restart after schema changes. Do not add backfills or
+compatibility migrations until the first release. Migrations still define the
+schema and still run automatically.
+
 ## Long-term vision: orchestration platform
 
 If the product gains traction, Skyfilm can grow into a broader orchestration
@@ -29,7 +52,8 @@ tool to assemble the final cut.
 Skyfilm is built with [Loco](https://loco.rs) on Rust, with Tera server-side
 rendering, native import maps and Stimulus for the frontend, and SQLite. The
 repository started from Loco's SaaS starter, so it includes a `User` model and
-JWT authentication.
+JWT authentication; the login feature is kept for future auth but is not on the
+current app path.
 
 The current local stage determines the stack:
 
@@ -134,6 +158,7 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 | `bin/build-css` | minified production build |
 | `DESIGN.md` | design-system policy for translating mockups |
 | `SHELL_FIRST.md` | HTML shell + JSON page contract for dynamic pages |
+| `docs/INIT.md` | default organization/user bootstrap and local-access contract |
 | `mockups/` | design-team mockups and intake notes; never served or scanned |
 | `assets/views/design/kitchen_sink.html` | canonical snippet catalog at `/design` |
 | `assets/views/projects/index.html` | Shell-First projects demo at `/projects` |
@@ -225,7 +250,7 @@ page controller fetches the same route's JSON and composes the content area.
 The working demo is `/projects`:
 
 - `GET /projects` — Tera shell and skeleton, no records
-- `GET /projects.json` — protected, organization-scoped JSON
+- `GET /projects.json` — local-user, organization-scoped JSON
 - `GET/PATCH/DELETE /projects/{uid}.json` — show, update, delete
 - `POST /projects.json` — create
 - `/login` / `/logout` — HttpOnly JWT cookie
@@ -237,10 +262,12 @@ HTML or JSON branch in one handler. The base page controller is
 `assets/static/javascript/types/`.
 
 There is no client cache, `poll()`, JS-rendered chrome, or Turbo. The shell is
-public; the JSON endpoint is the authorization boundary. After
-`cargo loco db seed`, sign in at `/login` with `user1@example.com` /
-`12341234`. Read [`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file
-layout, i18n dictionary, and definition of done.
+public; the JSON endpoint is the data boundary and scopes every query to the
+resolved user. In the current local stage that user comes from Init, so open
+`/projects` directly; no seed or login is needed. The login page remains at
+`/login` with `user1@example.com` / `12341234` for exercising the future auth
+path. Read [`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file layout,
+i18n dictionary, and definition of done.
 
 ### Production
 

@@ -2,7 +2,7 @@ use axum::http::{HeaderName, HeaderValue};
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
 use skyfilm::app::App;
-use skyfilm::models::users;
+use skyfilm::models::{organizations, users};
 
 use crate::factories::prelude::*;
 
@@ -94,7 +94,7 @@ async fn logout_clears_cookie() {
 
 #[tokio::test]
 #[serial]
-async fn cookie_authenticates_the_projects_shell() {
+async fn login_cookie_does_not_replace_the_local_user() {
     request::<App, _, _>(|request, ctx| async move {
         let user = user()
             .email("cookie-shell@example.com")
@@ -102,6 +102,34 @@ async fn cookie_authenticates_the_projects_shell() {
             .create(&ctx.db)
             .await
             .expect("user should be created");
+        let user_organization = organization()
+            .name("Cookie Studio")
+            .create(&ctx.db)
+            .await
+            .expect("user organization should be created");
+        organization_membership()
+            .for_organization(&user_organization)
+            .for_user(&user)
+            .create(&ctx.db)
+            .await
+            .expect("user membership should be created");
+        project()
+            .for_organization(&user_organization)
+            .name("Cookie Apollo")
+            .create(&ctx.db)
+            .await
+            .expect("project in the logged-in user's organization");
+
+        let default_organization =
+            organizations::Model::find_by_slug(&ctx.db, organizations::DEFAULT_SLUG)
+                .await
+                .expect("Init should create the default organization");
+        project()
+            .for_organization(&default_organization)
+            .name("Local Apollo")
+            .create(&ctx.db)
+            .await
+            .expect("project in the default organization");
 
         let login = request
             .post("/api/auth/login")
@@ -142,13 +170,16 @@ async fn cookie_authenticates_the_projects_shell() {
                 HeaderValue::from_str(&cookie).expect("cookie header should be valid"),
             )
             .await;
-        assert_eq!(
-            res.status_code(),
-            200,
-            "cookie-authenticated JSON failed: {}",
-            res.text()
+        assert_eq!(res.status_code(), 200);
+        let body = res.text();
+        assert!(
+            body.contains("Local Apollo"),
+            "app routes should use the default user: {body}"
         );
-        assert!(res.text().contains(r#""projects":"#));
+        assert!(
+            !body.contains("Cookie Apollo"),
+            "a login cookie must not switch the app's active user: {body}"
+        );
     })
     .await;
 }

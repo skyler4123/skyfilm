@@ -103,8 +103,9 @@ and `.dark`. Nothing else.
    utilities. Markup lives in Tera; avoid classes in Rust. If the page body is
    highly dynamic, follow [`SHELL_FIRST.md`](SHELL_FIRST.md): Tera owns the
    shell, JSON owns the page.
-7. **Wire real data.** No hardcoded mockup numbers. Empty, loading, error, and
-   sign-in states are part of the page.
+7. **Wire real data.** No hardcoded mockup numbers. Empty, loading, and error
+   states are part of the page; keep the sign-in state for the future auth mode
+   (`LocalUser` does not produce 401s today).
 8. **Dark check.** If you need `dark:` for a color, a token is missing or a raw
    color slipped in. Fix the token, not the template.
 9. **Responsive check at 360 / 768 / 1280.** Tables become cards or scroll;
@@ -263,7 +264,8 @@ path. No icon font.
 
 Use the empty-state layout with a primary action that links to the sign-in
 page. This is what a Shell-First page renders when its protected JSON endpoint
-returns 401.
+returns 401. In the current local stage app routes use `LocalUser`, so this
+state is dormant; keep it for the future auth mode.
 
 ```html
 <div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center">

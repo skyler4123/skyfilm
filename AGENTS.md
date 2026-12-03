@@ -43,6 +43,31 @@ not, read it directly — it is a normal markdown file.
 3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
    call a model method, and render.
 
+## Stage: pre-release, local single-user
+
+Skyfilm has not been released. There is no installed base and no data to
+preserve across a release. Do not write backfills, compatibility shims, or
+dual-write migrations. Change the schema, delete the local SQLite file, and
+migrate from scratch. Migrations still define the schema and still run
+automatically.
+
+The data model keeps `organizations`, `organization_memberships`, and `users`
+for the long term. Today the server bootstraps one default organization, one
+default user (`user1@example.com` / `12341234`), and an owner membership through
+the **Init** initializer. Init runs on every start, creates only missing
+records, and is a no-op on the second start. Every project belongs to the
+default organization; the default user owns it through membership. Do not add a
+`projects.user_id` column for this.
+
+- App data routes use `LocalUser` from `src/controllers/extractors.rs`. It
+  always resolves the default user and deliberately ignores JWTs and cookies.
+- Keep `/login`, `/logout`, `/api/auth/*`, the login page/controller, and the
+  JWT extractors intact. They are the future auth path; do not delete or
+  "clean them up."
+- `/` redirects to `/projects`; the app has no sign-in gate in this stage.
+- Read `docs/INIT.md` before changing startup, user/organization models, or
+  project ownership.
+
 ## Project constraints
 
 Skyfilm is local-first and single-user. SQLite is the only database; do not
@@ -97,17 +122,19 @@ action, and skeleton; a Stimulus page controller fetches the same route's JSON
 and composes the content area.
 
 - Use `respond_to` with `Format(respond_to)`; no duplicate `/api` controller.
-- The JSON endpoint is the authorization boundary. The shell can be public;
-  never put records in the HTML response.
+- The JSON endpoint is the data boundary. Scope every query by the resolved
+  user; in local mode that is the default user from Init. Never put records in
+  the HTML response.
 - Extend `lib/page_controller.js`; implement `contentHTML()` and escape every
   value. Use URL templates from data attributes, not `pathname()`.
 - Keep the Skyfilm adaptation: no client cache, no `poll()`, no JS-rendered
   chrome, no Turbo.
-- The working demo is `/projects`; the login page sets the HttpOnly
-  `skyfilm_token` cookie. Generated ts-rs types live in
-  `assets/static/javascript/types/`.
-- Every Shell-First page needs loading, empty, error, and 401 states plus
-  request and e2e coverage.
+- The working demo is `/projects`; app routes use `LocalUser`, so no login is
+  needed. The login page and `skyfilm_token` remain for future auth. Generated
+  ts-rs types live in `assets/static/javascript/types/`.
+- Every Shell-First page needs loading, empty, and error states; keep the
+  401/sign-in branch as the future auth fallback. Each page needs request and
+  e2e coverage.
 
 ## Before you call it done
 
