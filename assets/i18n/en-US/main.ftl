@@ -18,6 +18,14 @@ common-close = Close
 
 session-sign-out = Sign out
 
+studio-local-studio = Local Studio
+studio-navigation = Studio navigation
+studio-nav-projects = Projects
+studio-nav-assets = Assets
+studio-nav-settings = Settings
+studio-nav-soon = Soon
+studio-storage-local = SQLite · Local
+
 auth-title = Sign in
 auth-subtitle = Use your Skyfilm account to continue.
 auth-email = Email
@@ -28,8 +36,8 @@ auth-network-error = Could not sign in. Please try again.
 auth-back = Back to Skyfilm
 
 projects-title = Projects
-projects-subtitle = Direct, iterate, and approve every project in your studio.
-projects-new = New project
+projects-subtitle = Overview of your active screenplays, shot progress, and production specs.
+projects-new = New Project
 projects-loading = Loading projects
 projects-empty-title = No projects yet
 projects-empty-body = Create your first project to start organizing scenes, shots, and renders.
@@ -37,10 +45,25 @@ projects-sign-in-title = Sign in to see your projects
 projects-sign-in-body = Your project list is loaded from a protected JSON endpoint.
 projects-sign-in-action = Sign in
 
-projects-table-project = Project
-projects-table-status = Status
-projects-table-updated = Updated
-projects-table-actions = Actions
+projects-toolbar-label = Filter and sort projects
+projects-status-filter = Project status filter
+projects-filter-all = All Projects
+projects-search-label = Search projects
+projects-search-placeholder = Search projects...
+projects-sort-label = Sort projects
+projects-sort-recent = Sort: Last Edited
+projects-sort-name = Sort: Name
+projects-sort-shots = Sort: Shot Count
+projects-no-matches-title = No matching projects
+projects-no-matches-body = Try clearing your search query or switching to All Projects.
+projects-clear-filters = Clear filters
+projects-no-logline = No logline yet.
+projects-updated = Updated
+projects-scenes-one = scene
+projects-scenes-other = scenes
+projects-shots-one = shot
+projects-shots-other = shots
+
 projects-edit = Edit
 projects-delete = Delete
 projects-total = Total

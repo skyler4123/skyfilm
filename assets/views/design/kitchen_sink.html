@@ -26,6 +26,7 @@
     <a href="#overlay" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Overlay</a>
     <a href="#dialog" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Dialog</a>
     <a href="#icons" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Icons</a>
+    <a href="#project-cards" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Project cards</a>
     <a href="#patterns" class="inline-flex cursor-pointer items-center rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Patterns</a>
   </nav>
 
@@ -503,6 +504,152 @@
         </svg>
       </button>
       <p class="text-xs text-muted-foreground">Icon-only buttons still need an accessible name and the secondary-button classes.</p>
+    </div>
+  </section>
+
+  <section id="project-cards" class="space-y-4">
+    <div class="space-y-1">
+      <h2 class="text-xl font-bold text-foreground">Project cards</h2>
+      <p class="text-sm text-muted-foreground">The card grid, status tabs, search, and sort used by the Projects page. Example data only; covers are styled placeholders.</p>
+    </div>
+
+    <div class="space-y-6 rounded-xl border border-line bg-card p-6" data-testid="kitchen-sink-project-card">
+      <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div class="min-w-0">
+          <div role="tablist" aria-label="Example project status filter" class="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1">
+            <button type="button" role="tab" aria-selected="true" tabindex="0" class="inline-flex cursor-pointer items-center gap-2 rounded-md bg-card px-3 py-1.5 text-sm font-medium text-foreground shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              <span>All Projects</span>
+              <span class="text-xs tabular-nums text-muted-foreground">6</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1" class="inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              <span>Draft</span>
+              <span class="text-xs tabular-nums text-muted-foreground">2</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1" class="inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              <span>Active</span>
+              <span class="text-xs tabular-nums text-muted-foreground">3</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1" class="inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              <span>Archived</span>
+              <span class="text-xs tabular-nums text-muted-foreground">1</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label for="sink-project-search" class="sr-only">Search projects</label>
+          <div class="flex items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+            </svg>
+            <input id="sink-project-search" type="search" placeholder="Search projects..." class="w-full min-w-0 border-0 bg-transparent p-0 text-sm text-foreground placeholder:text-muted-foreground focus:ring-0 sm:w-48">
+          </div>
+          <label for="sink-project-sort" class="sr-only">Sort projects</label>
+          <select id="sink-project-sort" class="w-full cursor-pointer rounded-lg border border-line bg-card py-2 pl-3 pr-10 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary sm:w-auto">
+            <option>Sort: Last Edited</option>
+            <option>Sort: Name</option>
+            <option>Sort: Shot Count</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
+        <article class="flex h-full flex-col justify-between gap-4 rounded-xl border border-line bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
+          <div class="flex flex-col gap-4">
+            <div class="relative aspect-video overflow-hidden rounded-lg border border-line bg-muted">
+              <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-muted">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-10 text-muted-foreground/60" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5 20.47 5.78a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z" />
+                </svg>
+                <span class="absolute bottom-2 left-3 text-3xl font-black uppercase text-muted-foreground/20" aria-hidden="true">A</span>
+              </div>
+              <div class="absolute right-2 top-2">
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-line bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                  <span class="h-1.5 w-1.5 rounded-full bg-muted-foreground"></span>
+                  Draft
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class="text-lg font-bold text-foreground">Apollo</h3>
+                <span class="text-xs tabular-nums text-muted-foreground">16:9 · 24 fps</span>
+              </div>
+              <p class="line-clamp-2 text-pretty text-sm text-muted-foreground">An aging flight director reconstructs a scrapped orbital mission using recovered telemetry reels.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>14 scenes · 52 shots</span>
+                <span class="tabular-nums text-foreground">34 / 52 (65%)</span>
+              </div>
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <div class="h-full rounded-full bg-primary" style="width: 65%;"></div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 border-t border-line pt-3">
+              <span class="text-xs text-muted-foreground">Updated 2 hours ago</span>
+              <button type="button" class="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <span>Edit</span>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <article class="flex h-full flex-col justify-between gap-4 rounded-xl border border-line bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
+          <div class="flex flex-col gap-4">
+            <div class="relative aspect-video overflow-hidden rounded-lg border border-line bg-muted">
+              <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-muted">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-10 text-muted-foreground/60" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5 20.47 5.78a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z" />
+                </svg>
+                <span class="absolute bottom-2 left-3 text-3xl font-black uppercase text-muted-foreground/20" aria-hidden="true">N</span>
+              </div>
+              <div class="absolute right-2 top-2">
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-info/20 bg-info/10 px-2.5 py-1 text-xs font-medium text-info">
+                  <span class="h-1.5 w-1.5 rounded-full bg-info"></span>
+                  Active
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class="text-lg font-bold text-foreground">Neon Meridian</h3>
+                <span class="text-xs tabular-nums text-muted-foreground">2.39:1 · 24 fps</span>
+              </div>
+              <p class="line-clamp-2 text-pretty text-sm text-muted-foreground">A night courier on a flooded harbor pier intercepts a canister of 16mm workprint holding a sunken archive.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>11 scenes · 41 shots</span>
+                <span class="tabular-nums text-foreground">19 / 41 (46%)</span>
+              </div>
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <div class="h-full rounded-full bg-primary" style="width: 46%;"></div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 border-t border-line pt-3">
+              <span class="text-xs text-muted-foreground">Updated yesterday</span>
+              <button type="button" class="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <span>Edit</span>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
     </div>
   </section>
 

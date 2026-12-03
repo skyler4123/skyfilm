@@ -4,7 +4,8 @@ use crate::controllers::errors::model_error_response;
 use crate::controllers::extractors::LocalUser;
 use crate::dtos::common::MessageResponse;
 use crate::dtos::projects::{
-    Pagination, ProjectEnvelope, ProjectMutationResponse, ProjectSummary, ProjectsResponse,
+    Pagination, ProjectCounts, ProjectEnvelope, ProjectListItem, ProjectMutationResponse,
+    ProjectSummary, ProjectsResponse,
 };
 use crate::models::projects::{self, ProjectParams};
 
@@ -19,15 +20,19 @@ async fn index(
     Format(respond_to): Format,
     LocalUser(user): LocalUser,
     ViewEngine(v): ViewEngine<TeraView>,
-    Query(pagination): Query<query::PaginationQuery>,
+    Query(list_query): Query<projects::ProjectsListQuery>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     if matches!(&respond_to, RespondTo::Json) {
-        let page = projects::Model::list_for_user(&ctx.db, &user, &pagination).await?;
+        let result = match projects::Model::list_for_user(&ctx.db, &user, &list_query).await {
+            Ok(result) => result,
+            Err(error) => return model_error_response(error),
+        };
 
         return format::json(ProjectsResponse {
-            projects: page.page.iter().map(ProjectSummary::from).collect(),
-            pagination: Pagination::from(page.meta),
+            projects: result.items.iter().map(ProjectListItem::from).collect(),
+            pagination: Pagination::from(result.meta),
+            counts: ProjectCounts::from(result.counts),
         });
     }
 
