@@ -124,7 +124,10 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 |---|---|
 | `assets/tailwind/input.css` | Tailwind source |
 | `assets/static/css/output.css` | generated CSS, served at `/static/css/output.css`; gitignored |
-| `assets/views/layouts/application.html` | includes the stylesheet link |
+| `assets/views/layouts/application.html` | includes the stylesheet link and theme bootstrap |
+| `assets/static/fonts/` | self-hosted Inter + Plus Jakarta Sans (OFL) |
+| `assets/static/javascript/controllers/darkmode_controller.js` | dark-mode toggle |
+| `assets/views/layouts/_theme_toggle.html` | floating theme button |
 | `Procfile.dev` | dev process list read by `bin/dev` |
 | `bin/dev` | single-terminal process runner |
 | `bin/setup-tailwind` | downloads the standalone Tailwind CLI |
@@ -146,6 +149,40 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 dynamically. This also keeps Tailwind from watching its own `output.css`, which
 would otherwise trigger an endless rebuild loop. If you add Tailwind classes
 anywhere else, add another `@source` line.
+
+### Design tokens
+
+All colors live in `assets/tailwind/input.css`. The `:root` block defines light
+mode and `.dark` overrides it; `@theme inline` exposes them as utilities such as
+`bg-background`, `text-muted-foreground`, `border-line`, `bg-primary`, and
+`text-primary-foreground`.
+
+Use those semantic utilities in templates. Do not write raw palette classes
+(`bg-white`, `text-slate-500`, `border-slate-200`), and do not write `dark:` for
+a semantic color — the variable switches automatically. For transparency, use
+the opacity modifier: `bg-primary/10`, `border-danger/30`.
+
+To rebrand the app, change `--primary` and `--primary-foreground` in both the
+`:root` and `.dark` blocks. To adjust another surface, text, or status color,
+change its token the same way. No template edits are needed. The palette uses
+OKLCH values taken from Tailwind's slate, indigo, emerald, amber, red, and blue
+scales.
+
+#### Fonts
+
+Inter is the body font and Plus Jakarta Sans is the display font. The variable
+WOFF2 files are self-hosted in `assets/static/fonts/` (latin subset, SIL Open
+Font License), declared with `@font-face` in `input.css`, and preloaded in
+`application.html`. Headings use `--font-display` automatically.
+
+#### Dark mode
+
+`application.html` runs a small pre-paint script that reads
+`localStorage["skyfilm-theme"]`, falls back to `prefers-color-scheme`, and adds
+`class="dark"` to `<html>` before the stylesheet paints. The floating button
+(`_theme_toggle.html`) is driven by `darkmode_controller.js`; an explicit
+choice is stored under `skyfilm-theme`, and without one the page follows the
+operating system.
 
 ### Production
 

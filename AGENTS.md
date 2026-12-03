@@ -57,6 +57,22 @@ controllers live in `assets/static/javascript/controllers/` and lazy-load by
 naming convention. Add libraries with `./bin/importmap pin ...`; do not add a
 package manager.
 
+## Styling
+
+Colors are defined once in `assets/tailwind/input.css` and exposed as semantic
+utilities. Use `bg-background`, `bg-card`, `text-foreground`,
+`text-muted-foreground`, `border-line`, `bg-primary`,
+`text-primary-foreground`, and the status tokens. Never use raw palette classes
+(`bg-white`, `text-slate-500`, `border-slate-200`) or `dark:` for a semantic
+color — the variable switches automatically. To reskin the app, change the
+tokens, not the templates. Need transparency? Use `bg-primary/10`.
+
+Inter is the body font and Plus Jakarta Sans is the display font; both are
+self-hosted in `assets/static/fonts/` and declared in `input.css`. Dark mode is
+the `.dark` class on `<html>`, controlled by the pre-paint script in
+`application.html` and `darkmode_controller.js`. After editing `input.css`,
+run `./bin/build-css` (or keep `./bin/dev` running).
+
 ## Before you call it done
 
 ```sh

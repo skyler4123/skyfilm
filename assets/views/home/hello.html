@@ -2,22 +2,22 @@
 
 {% block content %}
 <main class="mx-auto flex max-w-2xl flex-col items-start gap-6 p-8">
-  <h1 class="text-3xl font-bold text-blue-600">Skyfilm</h1>
+  <h1 class="text-3xl font-bold text-primary">Skyfilm</h1>
   <img src="/static/image.png" width="200" alt="Skyfilm" class="rounded-lg shadow">
-  <p class="text-slate-600">
+  <p class="text-muted-foreground">
     find this tera template at
-    <code class="rounded bg-slate-200 px-2 py-1 font-mono text-sm text-slate-700">assets/views/home/hello.html</code>
+    <code class="rounded border border-line bg-muted px-2 py-1 font-mono text-sm text-foreground">assets/views/home/hello.html</code>
   </p>
   <p class="text-lg">
     <span data-testid="hello-en">{{ t(key="hello-world", lang="en-US") }}</span>,
     <span data-testid="hello-de">{{ t(key="hello-world", lang="de-DE") }}</span>
   </p>
-  <p class="text-slate-600" data-controller="date">
+  <p class="text-muted-foreground" data-controller="date">
     Today is
-    <span class="font-medium text-slate-900" data-date-target="output" data-testid="home-date">…</span>
+    <span class="font-medium text-foreground" data-date-target="output" data-testid="home-date">…</span>
   </p>
   <div data-controller="hello">
-    <button type="button" class="rounded bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700" data-action="hello#increment" data-testid="home-hello-button">
+    <button type="button" class="rounded bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-action="hello#increment" data-testid="home-hello-button">
       Clicked <span data-hello-target="count" data-testid="home-hello-count">0</span> times
     </button>
   </div>
