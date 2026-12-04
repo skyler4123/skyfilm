@@ -186,24 +186,32 @@ assets/views/layouts/application.html              base layout, toast root, nosc
 assets/views/layouts/app.html                      app shell: studio rail + workspace
 assets/views/layouts/_studio_sidebar.html         brand, nav, local runtime status
 assets/views/projects/index.html                  controller root + toolbar + skeleton + dialogs + i18n
+assets/views/assets/index.html                    project chooser shell
+assets/views/assets/folder.html                   folder browser shell + upload controls
 assets/views/auth/login.html                      plain Tera sign-in form
 assets/static/javascript/
   lib/api.js                                     fetchJson, ApiError
   lib/html.js                                    escapeHtml
   lib/i18n.js                                    t() from the server-injected dictionary
-  lib/format.js                                  Intl date formatter
+  lib/format.js                                  Intl date, size, and resolution formatters
   lib/ui.js                                      native toast helper
   lib/page_controller.js                         fetch/render/error/retry/abort
   controllers/projects/index_controller.js       projects list + modal CRUD
+  controllers/assets/index_controller.js         project chooser
+  controllers/assets/folder_controller.js        folder browser + upload
   controllers/auth/login_controller.js           login form
   controllers/session_controller.js              sign out
   types/                                         generated ts-rs bindings
 src/initializers/init.rs                          default org/user/membership
 src/controllers/projects.rs                      respond_to + JSON mutations
+src/controllers/assets.rs                        folder pages, create, multi-upload
 src/controllers/session.rs                       login page + logout (future auth)
 src/controllers/extractors.rs                    LocalUser + OptionalJWT
 src/dtos/projects.rs                             response envelopes
+src/dtos/files.rs                                folder/file envelopes
 src/models/projects.rs                           scoped CRUD + ProjectParams
+src/models/folders.rs                            nested folder tree
+src/models/files.rs                              uploads, metadata, storage
 ```
 
 No client cache, no poll, no JS chrome, no Turbo.
@@ -483,6 +491,10 @@ Routes:
 - `/projects` — Shell-First project card grid with status tabs, search, and sort
 - `/projects.json` — local-user list with counts and `status`/`q`/`sort` filters
 - `/projects/{uid}.json` — local-user show/update/delete
+- `/assets` — Shell-First project chooser for the Assets sidebar item
+- `/assets.json` — local-user project list used by the chooser
+- `/projects/{uid}/assets` — project root folder browser (HTML and JSON)
+- `/projects/{uid}/assets/{folder_uid}` — nested folder browser (HTML and JSON)
 - `/login` — plain Tera sign-in form, kept for future auth
 - `/logout` — clears the HttpOnly JWT cookie
 

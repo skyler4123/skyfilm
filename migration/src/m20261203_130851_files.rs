@@ -20,6 +20,8 @@ impl MigrationTrait for Migration {
                 ("kind", ColType::String),
                 ("byte_size", ColType::BigInteger),
                 ("checksum", ColType::String),
+                ("width", ColType::IntegerNull),
+                ("height", ColType::IntegerNull),
                 ("uid", ColType::UuidUniq),
             ],
             &[("folder", "")],

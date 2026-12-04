@@ -4,4 +4,4 @@ import type { FileSummary } from "./FileSummary";
 /**
  * A successful upload. `message` is a translation key the client resolves.
  */
-export type FileMutationResponse = { message: string, file: FileSummary, };
+export type FilesMutationResponse = { message: string, files: Array<FileSummary>, };

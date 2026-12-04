@@ -9,26 +9,59 @@ pub struct Migration;
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        create_table(
-            m,
-            "folders",
-            &[
-                ("id", ColType::PkAuto),
-                ("name", ColType::String),
-                ("uid", ColType::UuidUniq),
-            ],
-            &[("project", "")],
-        )
-        .await?;
+        let mut table = table_auto_tz(Alias::new("folders"));
+        table
+            .col(
+                ColumnDef::new(Alias::new("id"))
+                    .big_integer()
+                    .not_null()
+                    .auto_increment()
+                    .primary_key(),
+            )
+            .col(ColumnDef::new(Alias::new("name")).string().not_null())
+            .col(
+                ColumnDef::new(Alias::new("uid"))
+                    .uuid()
+                    .not_null()
+                    .unique_key(),
+            )
+            .col(
+                ColumnDef::new(Alias::new("project_id"))
+                    .big_integer()
+                    .not_null(),
+            )
+            .col(ColumnDef::new(Alias::new("parent_id")).big_integer().null())
+            .foreign_key(
+                ForeignKey::create()
+                    .from(Alias::new("folders"), Alias::new("project_id"))
+                    .to(Alias::new("projects"), Alias::new("id"))
+                    .on_delete(ForeignKeyAction::Cascade)
+                    .on_update(ForeignKeyAction::Cascade),
+            )
+            .foreign_key(
+                ForeignKey::create()
+                    .from(Alias::new("folders"), Alias::new("parent_id"))
+                    .to(Alias::new("folders"), Alias::new("id"))
+                    .on_delete(ForeignKeyAction::Cascade)
+                    .on_update(ForeignKeyAction::Cascade),
+            );
 
-        // Skyfilm has one root folder per project. The unique index is the
-        // database-level guard for that invariant; do not insert a second
-        // folder for the same project.
+        m.create_table(table).await?;
+
+        // A project has exactly one root folder. Child folders have a parent and
+        // are intentionally not covered by this partial unique index.
+        m.get_connection()
+            .execute_unprepared(
+                "CREATE UNIQUE INDEX uq_folders_project_root \
+                 ON folders(project_id) WHERE parent_id IS NULL",
+            )
+            .await?;
+
         m.create_index(index(
-            "uq_folders_project_id",
+            "idx_folders_parent_id",
             "folders",
-            &["project_id"],
-            true,
+            &["parent_id"],
+            false,
         ))
         .await?;
 

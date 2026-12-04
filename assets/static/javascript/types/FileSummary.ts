@@ -3,4 +3,4 @@
 /**
  * The wire representation of one stored file attachment.
  */
-export type FileSummary = { uid: string, original_name: string, content_type: string, kind: string, byte_size: number, checksum: string, content_url: string, created_at: string, };
+export type FileSummary = { uid: string, original_name: string, content_type: string, kind: string, byte_size: number, checksum: string, width: number | null, height: number | null, content_url: string, created_at: string, };

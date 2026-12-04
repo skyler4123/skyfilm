@@ -79,6 +79,29 @@ export function formatFps(value) {
   return `${numberFormatter.format(fps)} fps`
 }
 
+export function formatBytes(value) {
+  const bytes = Number(value)
+  if (!Number.isFinite(bytes) || bytes < 0) return ""
+
+  const units = ["B", "KB", "MB", "GB", "TB"]
+  let scaled = bytes
+  let unit = 0
+  while (scaled >= 1024 && unit < units.length - 1) {
+    scaled /= 1024
+    unit += 1
+  }
+
+  const digits = unit === 0 || scaled >= 10 ? 0 : 1
+  return `${numberFormatter.format(Number(scaled.toFixed(digits)))} ${units[unit]}`
+}
+
+export function formatResolution(width, height) {
+  const pixelWidth = Number(width)
+  const pixelHeight = Number(height)
+  if (!pixelWidth || !pixelHeight) return ""
+  return `${formatNumber(pixelWidth)} × ${formatNumber(pixelHeight)}`
+}
+
 function greatestCommonDivisor(left, right) {
   let a = Math.abs(Math.round(left))
   let b = Math.abs(Math.round(right))

@@ -1,9 +1,20 @@
+use std::collections::HashSet;
+
 use loco_rs::prelude::*;
+use serde::Deserialize;
+use ts_rs::TS;
 
 pub use super::_entities::folders::{ActiveModel, Column, Entity, Model};
 
 /// The display name of the root folder created for every project.
 pub const DEFAULT_NAME: &str = "Files";
+
+/// The request body for creating a child folder.
+#[derive(Debug, Deserialize, TS)]
+#[ts(export, export_to = "../assets/static/javascript/types/")]
+pub struct FolderParams {
+    pub name: String,
+}
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
@@ -37,15 +48,48 @@ impl Model {
     /// Find the single root folder owned by a project.
     ///
     /// # Errors
-    /// Returns `ModelError::EntityNotFound` when the project has no folder.
-    /// Projects created before the one-folder invariant have no folder; reset
-    /// the pre-release database rather than backfilling it.
+    /// Returns `ModelError::EntityNotFound` when the project has no root folder.
     pub async fn find_for_project(db: &DatabaseConnection, project_id: i64) -> ModelResult<Self> {
         Entity::find()
             .filter(Column::ProjectId.eq(project_id))
+            .filter(Column::ParentId.is_null())
             .one(db)
             .await?
             .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Find a folder by UID only when it belongs to the given project.
+    ///
+    /// # Errors
+    /// Returns `ModelError::EntityNotFound` when the folder is missing or
+    /// belongs to another project.
+    pub async fn find_in_project(
+        db: &DatabaseConnection,
+        project_id: i64,
+        uid: Uuid,
+    ) -> ModelResult<Self> {
+        Entity::find()
+            .filter(Column::ProjectId.eq(project_id))
+            .filter(Column::Uid.eq(uid))
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Find a folder the user can see through its project organization.
+    ///
+    /// # Errors
+    /// Returns `ModelError::EntityNotFound` when the folder does not exist or
+    /// its project is outside the user's organizations.
+    pub async fn find_for_user(
+        db: &DatabaseConnection,
+        uid: Uuid,
+        user: &super::users::Model,
+    ) -> ModelResult<(Self, super::projects::Model)> {
+        let folder = Self::find_by_uid(db, uid).await?;
+        let project = folder.project(db).await?;
+        super::projects::Model::find_for_user(db, project.uid, user).await?;
+        Ok((folder, project))
     }
 
     /// The project that owns this folder.
@@ -59,6 +103,32 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
+    /// The parent folder, or `None` for a project root folder.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn parent(&self, db: &DatabaseConnection) -> ModelResult<Option<Self>> {
+        let Some(parent_id) = self.parent_id else {
+            return Ok(None);
+        };
+        Entity::find_by_id(parent_id)
+            .one(db)
+            .await
+            .map_err(Into::into)
+    }
+
+    /// Child folders, sorted by name.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn children(&self, db: &DatabaseConnection) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .filter(Column::ParentId.eq(self.id))
+            .order_by_asc(Column::Name)
+            .all(db)
+            .await?)
+    }
+
     /// Files directly in this folder, newest first.
     ///
     /// # Errors
@@ -69,6 +139,75 @@ impl Model {
             .order_by_desc(super::files::Column::CreatedAt)
             .all(db)
             .await?)
+    }
+
+    /// The root-to-current folder chain, used by the Assets breadcrumb.
+    ///
+    /// # Errors
+    /// Returns a database error when an ancestor query fails.
+    pub async fn breadcrumb(&self, db: &DatabaseConnection) -> ModelResult<Vec<Self>> {
+        let mut chain = vec![self.clone()];
+        let mut parent_id = self.parent_id;
+        let mut visited = HashSet::new();
+        visited.insert(self.id);
+
+        while let Some(id) = parent_id {
+            if !visited.insert(id) {
+                break;
+            }
+            let Some(parent) = Entity::find_by_id(id).one(db).await? else {
+                break;
+            };
+            parent_id = parent.parent_id;
+            chain.push(parent);
+        }
+
+        chain.reverse();
+        Ok(chain)
+    }
+
+    /// Create a child folder inside a project folder.
+    ///
+    /// # Errors
+    /// Returns a validation error for an invalid or duplicate name, or a
+    /// database error.
+    pub async fn create_child(
+        db: &DatabaseConnection,
+        project: &super::projects::Model,
+        parent: &Self,
+        params: &FolderParams,
+    ) -> ModelResult<Self> {
+        if parent.project_id != project.id {
+            return Err(ModelError::EntityNotFound);
+        }
+
+        let name = params.name.trim();
+        if name.is_empty() {
+            return Err(crate::models::field_error("name", "required"));
+        }
+        if name.chars().count() > 120 {
+            return Err(crate::models::field_error("name", "too_long"));
+        }
+
+        let duplicate = Entity::find()
+            .filter(Column::ProjectId.eq(project.id))
+            .filter(Column::ParentId.eq(parent.id))
+            .filter(Column::Name.eq(name))
+            .one(db)
+            .await?;
+        if duplicate.is_some() {
+            return Err(crate::models::field_error("name", "taken"));
+        }
+
+        ActiveModel {
+            project_id: ActiveValue::Set(project.id),
+            parent_id: ActiveValue::Set(Some(parent.id)),
+            name: ActiveValue::Set(name.to_string()),
+            ..Default::default()
+        }
+        .insert(db)
+        .await
+        .map_err(Into::into)
     }
 }
 

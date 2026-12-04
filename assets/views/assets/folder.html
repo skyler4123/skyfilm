@@ -1,0 +1,197 @@
+{% extends "layouts/app.html" %}
+
+{% block page %}
+<div
+  class="mx-auto flex max-w-7xl flex-col gap-6"
+  data-controller="assets--folder"
+  data-assets--folder-json-url-value="{{ json_url }}"
+  data-assets--folder-folder-url-template-value="{{ folder_url_template }}"
+  data-assets--folder-files-url-template-value="{{ files_url_template }}"
+  data-assets--folder-folders-url-template-value="{{ folders_url_template }}"
+  data-assets--folder-project-assets-url-value="{{ project_assets_url }}"
+  data-assets--folder-assets-url-value="{{ assets_url }}"
+  data-assets--folder-login-url-value="{{ login_url }}"
+  data-testid="assets-folder-page"
+>
+  <header class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div class="flex min-w-0 flex-col gap-2">
+      <nav
+        class="flex flex-wrap items-center gap-1 text-sm text-muted-foreground"
+        aria-label="{{ t(key="assets-breadcrumb-label", lang=locale) }}"
+        data-assets--folder-target="breadcrumb"
+        data-testid="assets-breadcrumb"
+      >
+        <a href="{{ assets_url }}" class="cursor-pointer text-primary hover:text-primary/80 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{{ t(key="assets-title", lang=locale) }}</a>
+        <span aria-hidden="true">/</span>
+        <span class="h-3 w-24 animate-pulse rounded bg-muted" aria-hidden="true"></span>
+      </nav>
+      <div class="flex flex-col gap-1">
+        <h1 class="text-3xl font-bold text-foreground">{{ t(key="assets-title", lang=locale) }}</h1>
+        <p class="max-w-2xl text-sm text-muted-foreground">{{ t(key="assets-folder-subtitle", lang=locale) }}</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="hidden text-xs text-muted-foreground" data-assets--folder-target="uploadStatus" data-testid="assets-uploading" role="status"></span>
+      <button
+        type="button"
+        disabled
+        class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+        data-assets--folder-target="newFolderButton"
+        data-action="click->assets--folder#openFolderDialog"
+        data-testid="assets-new-folder"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 10.5v6m3-3H9m4.06-7.19-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+        </svg>
+        {{ t(key="assets-new-folder", lang=locale) }}
+      </button>
+      <button
+        type="button"
+        disabled
+        class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+        data-assets--folder-target="uploadButton"
+        data-action="click->assets--folder#chooseFiles"
+        data-testid="assets-upload"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+        </svg>
+        {{ t(key="assets-upload", lang=locale) }}
+      </button>
+      <input
+        type="file"
+        multiple
+        accept="image/*,audio/*,video/*"
+        class="sr-only"
+        data-assets--folder-target="fileInput"
+        data-action="change->assets--folder#uploadSelected"
+        data-testid="assets-upload-input"
+        tabindex="-1"
+      >
+    </div>
+  </header>
+
+  <p class="rounded-lg border border-dashed border-line bg-card px-4 py-3 text-sm text-muted-foreground">
+    {{ t(key="assets-drop-hint", lang=locale) }}
+  </p>
+
+  <div
+    id="assets-folder-content"
+    class="flex min-h-48 flex-col gap-6 rounded-xl border border-transparent transition-colors"
+    data-assets--folder-target="content"
+    data-action="dragenter->assets--folder#dragEnter dragover->assets--folder#dragOver dragleave->assets--folder#dragLeave drop->assets--folder#drop"
+    aria-busy="true"
+    data-testid="assets-content"
+  >
+    <span class="sr-only">{{ t(key="assets-loading", lang=locale) }}</span>
+    <div class="rounded-xl border border-line bg-card p-4 shadow-sm">
+      <div class="h-5 w-1/4 animate-pulse rounded bg-muted"></div>
+      <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="h-24 animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-24 animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-24 animate-pulse rounded-lg bg-muted"></div>
+      </div>
+    </div>
+    <div class="overflow-x-auto rounded-xl border border-line bg-card">
+      <div class="h-14 animate-pulse border-b border-line bg-muted"></div>
+      <div class="h-16 animate-pulse bg-card"></div>
+      <div class="h-16 animate-pulse border-t border-line bg-card"></div>
+    </div>
+  </div>
+
+  <dialog
+    class="w-full max-w-md rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay"
+    aria-labelledby="assets-folder-dialog-title"
+    data-assets--folder-target="folderDialog"
+    data-testid="assets-folder-dialog"
+  >
+    <form data-assets--folder-target="folderForm" data-action="submit->assets--folder#saveFolder">
+      <div class="flex items-center justify-between border-b border-line p-6">
+        <h2 id="assets-folder-dialog-title" class="text-lg font-bold text-foreground">{{ t(key="assets-folder-dialog-title", lang=locale) }}</h2>
+        <button
+          type="button"
+          class="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-line bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          data-action="click->assets--folder#closeFolderDialog"
+          aria-label="{{ t(key="common-close", lang=locale) }}"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="space-y-4 p-6">
+        <div class="space-y-1.5">
+          <label for="assets-folder-name" class="text-sm font-medium text-foreground">{{ t(key="assets-folder-name", lang=locale) }}</label>
+          <input
+            id="assets-folder-name"
+            name="name"
+            type="text"
+            required
+            maxlength="120"
+            class="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary"
+            data-assets--folder-target="folderNameInput"
+            data-testid="assets-folder-name"
+          >
+        </div>
+
+        <div class="hidden rounded-lg border border-danger/20 bg-danger/10 p-3 text-sm text-danger" role="alert" data-assets--folder-target="folderFormErrors" data-testid="assets-folder-form-errors"></div>
+      </div>
+
+      <div class="flex justify-end gap-3 border-t border-line p-6">
+        <button
+          type="button"
+          class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          data-action="click->assets--folder#closeFolderDialog"
+        >
+          {{ t(key="common-cancel", lang=locale) }}
+        </button>
+        <button
+          type="submit"
+          class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+          data-assets--folder-target="folderSaveButton"
+          data-testid="assets-folder-save"
+        >
+          {{ t(key="assets-folder-create", lang=locale) }}
+        </button>
+      </div>
+    </form>
+  </dialog>
+</div>
+
+<script type="application/json" id="client-i18n">
+{
+  "common-error": {{ t(key="common-error", lang=locale) | json_encode() | safe }},
+  "common-retry": {{ t(key="common-retry", lang=locale) | json_encode() | safe }},
+  "assets-title": {{ t(key="assets-title", lang=locale) | json_encode() | safe }},
+  "assets-folder-empty": {{ t(key="assets-folder-empty", lang=locale) | json_encode() | safe }},
+  "assets-folder-empty-body": {{ t(key="assets-folder-empty-body", lang=locale) | json_encode() | safe }},
+  "assets-folders-heading": {{ t(key="assets-folders-heading", lang=locale) | json_encode() | safe }},
+  "assets-files-heading": {{ t(key="assets-files-heading", lang=locale) | json_encode() | safe }},
+  "assets-no-files": {{ t(key="assets-no-files", lang=locale) | json_encode() | safe }},
+  "assets-open-folder": {{ t(key="assets-open-folder", lang=locale) | json_encode() | safe }},
+  "assets-file-name": {{ t(key="assets-file-name", lang=locale) | json_encode() | safe }},
+  "assets-file-type": {{ t(key="assets-file-type", lang=locale) | json_encode() | safe }},
+  "assets-file-size": {{ t(key="assets-file-size", lang=locale) | json_encode() | safe }},
+  "assets-file-resolution": {{ t(key="assets-file-resolution", lang=locale) | json_encode() | safe }},
+  "assets-file-added": {{ t(key="assets-file-added", lang=locale) | json_encode() | safe }},
+  "assets-none": {{ t(key="assets-none", lang=locale) | json_encode() | safe }},
+  "assets-uploading": {{ t(key="assets-uploading", lang=locale) | json_encode() | safe }},
+  "assets-drop-active": {{ t(key="assets-drop-active", lang=locale) | json_encode() | safe }},
+  "assets-toast-folder-created": {{ t(key="assets-toast-folder-created", lang=locale) | json_encode() | safe }},
+  "files-toast-uploaded": {{ t(key="assets-toast-uploaded", lang=locale) | json_encode() | safe }},
+  "assets-toast-upload-error": {{ t(key="assets-toast-upload-error", lang=locale) | json_encode() | safe }},
+  "assets-toast-load-error": {{ t(key="assets-toast-load-error", lang=locale) | json_encode() | safe }},
+  "assets-total": {{ t(key="assets-total", lang=locale) | json_encode() | safe }},
+  "assets-page": {{ t(key="assets-page", lang=locale) | json_encode() | safe }},
+  "assets-previous": {{ t(key="assets-previous", lang=locale) | json_encode() | safe }},
+  "assets-next": {{ t(key="assets-next", lang=locale) | json_encode() | safe }},
+  "assets-errors-name-required": {{ t(key="assets-errors-name-required", lang=locale) | json_encode() | safe }},
+  "assets-errors-name-too_long": {{ t(key="assets-errors-name-too_long", lang=locale) | json_encode() | safe }},
+  "assets-errors-name-taken": {{ t(key="assets-errors-name-taken", lang=locale) | json_encode() | safe }},
+  "assets-errors-generic": {{ t(key="assets-errors-generic", lang=locale) | json_encode() | safe }},
+  "assets-sign-in-title": {{ t(key="assets-sign-in-title", lang=locale) | json_encode() | safe }},
+  "assets-sign-in-body": {{ t(key="assets-sign-in-body", lang=locale) | json_encode() | safe }},
+  "assets-sign-in-action": {{ t(key="assets-sign-in-action", lang=locale) | json_encode() | safe }}
+}
+</script>
+{% endblock %}

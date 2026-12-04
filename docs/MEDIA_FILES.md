@@ -5,8 +5,8 @@ abstraction, the framework equivalent of Rails Active Storage. The database
 keeps file metadata; the bytes live in local storage.
 
 This document is the contract for `folders`, `files`, `src/models/folders.rs`,
-`src/models/files.rs`, `src/controllers/files.rs`, and the `storage` blocks in
-`config/*.yaml`.
+`src/models/files.rs`, `src/controllers/assets.rs`,
+`src/controllers/files.rs`, and the `storage` blocks in `config/*.yaml`.
 
 ## Folder and File, not Assets
 
@@ -27,7 +27,7 @@ shadowed. `File` is a safe name here.
 ## Schema
 
 ```
-projects 1 ─── 1 folders 1 ─── * files
+projects 1 ─── 1 root folders 1 ─── * folders (parent_id) 1 ─── * files
 ```
 
 ### `folders`
@@ -36,13 +36,14 @@ projects 1 ─── 1 folders 1 ─── * files
 |---|---|---|
 | `id` | bigint | primary key |
 | `uid` | UUID | public identifier, unique |
-| `project_id` | bigint | FK to `projects`, cascade, **unique** |
+| `project_id` | bigint | FK to `projects`, cascade |
+| `parent_id` | bigint, nullable | FK to `folders`, cascade; null on the root |
 | `name` | string | display name; the auto-created root folder is `Files` |
 | `created_at`, `updated_at` | timestamp with time zone | |
 
-The unique index on `project_id` is the one-folder-per-project invariant. There
-are no subfolders in the current stage; adding them later means dropping the
-unique index and adding a parent pointer.
+A project has exactly one root folder (`parent_id IS NULL`), enforced by a
+partial unique index on `project_id`. Child folders may repeat the project ID;
+the model rejects duplicate sibling names inside the same parent.
 
 ### `files`
 
@@ -57,11 +58,16 @@ unique index and adding a parent pointer.
 | `kind` | string | `image`, `audio`, or `video` |
 | `byte_size` | bigint | blob size in bytes |
 | `checksum` | string | lowercase SHA-256 hex of the blob |
+| `width`, `height` | integer, nullable | pixel resolution when known |
 | `created_at`, `updated_at` | timestamp with time zone | |
 
 A `File` row always represents exactly one attachment. Replacing media means
 deleting the old `File` and uploading a new one; there is no multi-attachment
 array and no version chain here.
+
+Resolution is extracted server-side: `imagesize` reads image dimensions and a
+small ISO-BMFF parser reads the `tkhd` box for MP4/MOV. Audio and unsupported
+video containers keep `width`/`height` null.
 
 ## Storage
 
@@ -103,10 +109,10 @@ rows remain.
 - Creating a project inserts its root folder in `Project`'s `after_save` hook.
   `Project::create_for_user` already runs inside a transaction, so the project
   and folder commit together.
-- The unique index on `folders.project_id` rejects a second folder for a
-  project even if a future code path forgets the model hook.
-- Deleting a project removes every stored blob in its folder, then deletes the
-  project row. Foreign-key cascades remove the folder and file rows.
+- The partial unique index on `folders.project_id` rejects a second root folder
+  for a project.
+- Deleting a project removes every stored blob in its folder tree, then deletes
+  the project row. Foreign-key cascades remove all nested folders and file rows.
 - There is no folder delete endpoint. Files are deleted individually or with
   their project.
 
@@ -114,34 +120,44 @@ Existing projects created before this feature have no folder. Skyfilm is
 pre-release: reset the local database (`cargo loco db reset`) instead of
 backfilling. A folder request for such a project returns 404.
 
-## API
+## Pages and API
 
 All routes use the local default user and the same organization scoping as
 projects. A project or file outside the user's organizations returns 404.
 
-### List the project folder
+### Assets pages
 
-```http
-GET /projects/{project_uid}/folder
-```
+| Route | Response |
+|---|---|
+| `GET /assets` | Shell-First project chooser |
+| `GET /assets.json` | `ProjectsResponse`, scoped to the current user |
+| `GET /projects/{project_uid}/assets` | Shell for the project root folder |
+| `GET /projects/{project_uid}/assets.json` | Root folder contents |
+| `GET /projects/{project_uid}/assets/{folder_uid}` | Shell for a nested folder |
+| `GET /projects/{project_uid}/assets/{folder_uid}.json` | Nested folder contents |
 
-Query parameters: `page`, `page_size`.
+Folder contents use the same envelope for root and nested folders:
 
 ```json
 {
-  "folder": {
-    "uid": "…",
-    "name": "Files",
-    "created_at": "2026-12-03T13:00:00+00:00"
-  },
+  "project": { "uid": "…", "name": "Apollo" },
+  "folder": { "uid": "…", "name": "Files", "created_at": "…", "updated_at": "…" },
+  "breadcrumb": [
+    { "uid": "…", "name": "Files", "created_at": "…", "updated_at": "…" }
+  ],
+  "folders": [
+    { "uid": "…", "name": "Shots", "created_at": "…", "updated_at": "…" }
+  ],
   "files": [
     {
       "uid": "…",
       "original_name": "sample.png",
       "content_type": "image/png",
       "kind": "image",
-      "byte_size": 513189,
+      "byte_size": 94580,
       "checksum": "…",
+      "width": 380,
+      "height": 320,
       "content_url": "/files/…/content",
       "created_at": "2026-12-03T13:00:00+00:00"
     }
@@ -155,19 +171,40 @@ Query parameters: `page`, `page_size`.
 }
 ```
 
-### Upload one attachment
+### Create a folder
 
 ```http
-POST /projects/{project_uid}/folder/files
+POST /projects/{project_uid}/assets/{folder_uid}/folders
+Content-Type: application/json
+
+{ "name": "Shots" }
+```
+
+The response is `201`:
+
+```json
+{
+  "message": "assets-toast-folder-created",
+  "folder": { "uid": "…", "name": "Shots", "created_at": "…", "updated_at": "…" }
+}
+```
+
+Validation errors use field `name`: `required`, `too_long`, `taken`.
+
+### Upload attachments
+
+```http
+POST /projects/{project_uid}/assets/{folder_uid}/files
 Content-Type: multipart/form-data
 ```
 
-Send exactly one file part named `file`. The response is `201`:
+Send one or more parts named `file`; the request may repeat the part to upload
+several files at once. The response is `201`:
 
 ```json
 {
   "message": "files-toast-uploaded",
-  "file": { "...": "FileSummary" }
+  "files": [{ "...": "FileSummary" }]
 }
 ```
 
@@ -175,11 +212,10 @@ Using the sample fixtures in this repository:
 
 ```sh
 curl -F "file=@sample/image/sample.png" \
-  http://localhost:5150/projects/<project_uid>/folder/files
-curl -F "file=@sample/audio/sample.mp3" \
-  http://localhost:5150/projects/<project_uid>/folder/files
-curl -F "file=@sample/video/sample.mp4" \
-  http://localhost:5150/projects/<project_uid>/folder/files
+  -F "file=@sample/image/sample.jpg" \
+  -F "file=@sample/image/sample.webp" \
+  -F "file=@sample/audio/sample.mp3" \
+  http://localhost:5150/projects/<project_uid>/assets/<folder_uid>/files
 ```
 
 Validation errors use the standard `ValidationErrors` envelope with field
@@ -188,14 +224,13 @@ Validation errors use the standard `ValidationErrors` envelope with field
 | Code | Cause |
 |---|---|
 | `required` | no file part named `file`, or no filename |
-| `multiple` | more than one file part in the request |
 | `empty` | zero-byte upload |
 | `unsupported_type` | not image, audio, or video; SVG is rejected |
 | `too_large` | size cannot fit in a signed 64-bit byte count |
 | `too_long` | original filename exceeds 255 characters |
 
 The request body limit is `100mb`, configured by the `limit_payload`
-middleware in each environment. The handler buffers one file in memory; this is
+middleware in each environment. The handler buffers files in memory; this is
 acceptable for the local single-user stage. Streaming large uploads is future
 work.
 
@@ -240,29 +275,39 @@ already deleted. The response is:
   labelled `image/png` is still rejected.
 - Unknown extensions may use the multipart part's declared content type.
 - The top-level MIME type must be `image/`, `audio/`, or `video/`.
+- Supported image formats include PNG, JPEG/JPG, and WebP; resolution is
+  extracted for all three. The extension decides the canonical MIME type, so
+  `.jpg` and `.jpeg` both become `image/jpeg`.
 - `image/svg+xml` is rejected because SVG is an active document and would be
   served inline from the app origin.
 - Content is served with `nosniff`, so an image cannot be interpreted as HTML.
-- Access is always checked through the file's folder, project, and organization
+- Access is always checked through the folder, project, and organization
   membership before storage is touched.
 
 ## Tests
 
-`tests/models/files.rs`, `tests/models/folders.rs`, and
-`tests/requests/files.rs` cover:
+`tests/models/files.rs`, `tests/models/folders.rs`,
+`tests/requests/assets.rs`, and `tests/requests/files.rs` cover:
 
-- automatic folder creation and the one-folder unique index
-- upload, list, download, and delete for the staged PNG, MP3, and MP4 samples
+- automatic root folder creation and the one-root invariant
+- nested folder creation, breadcrumbs, sibling-name uniqueness, and scoping
+- multi-file upload, image/video resolution metadata, and audio null metadata
+- upload, list, download, and delete for the staged PNG, JPEG, WebP, MP3,
+  and MP4 samples
 - pagination, validation errors, and organization scoping
-- project deletion removing both metadata and stored blobs
+- project deletion removing metadata and blobs from nested folders
+
+`tests/system/assets.rs` is the browser test: project chooser, nested folder
+creation, Upload button wiring, drag-and-drop multi-file upload, metadata
+rendering, and persistence after refresh.
 
 ## Future work
 
-- Multiple or nested folders (drop the unique `project_id` index, add
-  `parent_folder_id`).
+- Folder rename, move, and delete.
 - Link `files` from `asset_versions` or shot outputs instead of duplicating
   storage metadata there.
 - Streaming uploads and downloads for large video files.
+- Duration metadata for audio and video.
 - Deduplication and quota accounting using `checksum` and `byte_size`.
 - S3/GCS/Azure drivers through the same `ctx.storage` surface; application code
   must not branch on the storage backend.

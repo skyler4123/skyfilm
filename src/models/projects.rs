@@ -196,8 +196,8 @@ impl ActiveModelBehavior for ActiveModel {
     /// Create the project's root folder as part of the same insert.
     ///
     /// `SeaORM` runs this inside the transaction used by `create_for_user`, so
-    /// a project can never commit without its folder. The unique index on
-    /// `folders.project_id` backs the same invariant in the database.
+    /// a project can never commit without its folder. The partial unique index
+    /// on root folders backs the same invariant in the database.
     async fn after_save<C>(model: Model, db: &C, insert: bool) -> std::result::Result<Model, DbErr>
     where
         C: ConnectionTrait,
@@ -497,8 +497,9 @@ impl Model {
 
     /// Deletes a project the user owns through organization membership.
     ///
-    /// Stored media blobs are removed before the project row. The folder and
-    /// file rows are removed by the database foreign-key cascade.
+    /// Stored media blobs from the project's entire folder tree are removed
+    /// before the project row. The folder and file rows are removed by the
+    /// database foreign-key cascade.
     ///
     /// # Errors
     /// Returns `EntityNotFound` when the project is not visible to the user,
@@ -511,13 +512,11 @@ impl Model {
     ) -> ModelResult<()> {
         let project = Self::find_for_user(db, uid, user).await?;
 
-        if let Some(folder) = project.folder(db).await? {
-            for file in folder.files(db).await? {
-                storage
-                    .delete(Path::new(&file.storage_key))
-                    .await
-                    .map_err(ModelError::wrap)?;
-            }
+        for file in super::files::Model::list_for_project(db, project.id).await? {
+            storage
+                .delete(Path::new(&file.storage_key))
+                .await
+                .map_err(ModelError::wrap)?;
         }
 
         project.into_active_model().delete(db).await?;
@@ -534,6 +533,7 @@ impl Model {
     ) -> ModelResult<Option<super::folders::Model>> {
         Ok(super::folders::Entity::find()
             .filter(super::folders::Column::ProjectId.eq(self.id))
+            .filter(super::folders::Column::ParentId.is_null())
             .one(db)
             .await?)
     }

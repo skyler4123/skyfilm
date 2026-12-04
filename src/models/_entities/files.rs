@@ -17,6 +17,8 @@ pub struct Model {
     pub kind: String,
     pub byte_size: i64,
     pub checksum: String,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
     #[sea_orm(unique)]
     pub uid: Uuid,
     pub folder_id: i64,
