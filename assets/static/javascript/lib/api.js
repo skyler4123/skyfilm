@@ -10,7 +10,8 @@ export class ApiError extends Error {
 export async function fetchJson(url, options = {}) {
   const headers = new Headers(options.headers)
   headers.set("Accept", "application/json")
-  if (options.body != null && !headers.has("Content-Type")) {
+  const isFormData = options.body instanceof FormData
+  if (options.body != null && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json")
   }
 

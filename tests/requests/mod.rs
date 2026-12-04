@@ -1,3 +1,4 @@
+mod assets;
 mod auth;
 mod design;
 mod files;

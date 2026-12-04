@@ -41,8 +41,10 @@ async fn index(
         "projects/index.html",
         data!({
             "locale": "en-US",
+            "active_nav": "projects",
             "json_url": "/projects.json",
             "member_url_template": "/projects/{uid}.json",
+            "assets_url_template": "/projects/{uid}/assets",
             "login_url": "/login?return_to=/projects",
         }),
     )

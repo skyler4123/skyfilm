@@ -60,6 +60,7 @@ export default class extends BasePageController {
   static values = {
     ...BasePageController.values,
     memberUrlTemplate: String,
+    assetsUrlTemplate: String,
     loginUrl: String,
   }
 
@@ -201,19 +202,32 @@ export default class extends BasePageController {
 
           <div class="flex items-center justify-between gap-2 border-t border-line pt-3">
             <span class="text-xs text-muted-foreground" title="${escapeHtml(updatedTitle)}">${escapeHtml(t("projects-updated"))} ${escapeHtml(updated)}</span>
-            <button
-              type="button"
-              class="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              aria-label="${escapeHtml(t("projects-edit"))} ${name}"
-              data-action="click->projects--index#edit"
-              data-projects--index-uid-param="${uid}"
-              data-testid="project-edit"
-            >
-              <span>${escapeHtml(t("projects-edit"))}</span>
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-              </svg>
-            </button>
+            <div class="flex items-center gap-3">
+              <a
+                href="${escapeHtml(this.assetsUrl(project.uid))}"
+                class="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                aria-label="${escapeHtml(t("projects-assets"))} ${name}"
+                data-testid="project-assets"
+              >
+                <span>${escapeHtml(t("projects-assets"))}</span>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+                </svg>
+              </a>
+              <button
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                aria-label="${escapeHtml(t("projects-edit"))} ${name}"
+                data-action="click->projects--index#edit"
+                data-projects--index-uid-param="${uid}"
+                data-testid="project-edit"
+              >
+                <span>${escapeHtml(t("projects-edit"))}</span>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       </article>`
@@ -527,6 +541,10 @@ export default class extends BasePageController {
 
   memberUrl(uid) {
     return this.memberUrlTemplateValue.replace("{uid}", encodeURIComponent(uid))
+  }
+
+  assetsUrl(uid) {
+    return this.assetsUrlTemplateValue.replace("{uid}", encodeURIComponent(uid))
   }
 
   mutationSignal() {

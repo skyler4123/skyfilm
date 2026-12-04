@@ -48,6 +48,8 @@ async fn upload_records_metadata_and_stores_the_blob() {
     assert_eq!(file.kind, "image");
     assert_eq!(file.byte_size, i64::try_from(SAMPLE_PNG.len()).unwrap());
     assert_eq!(file.checksum.len(), 64);
+    assert_eq!(file.width, Some(380));
+    assert_eq!(file.height, Some(320));
     assert!(file
         .storage_key
         .starts_with(&format!("projects/{}/", project.uid)));

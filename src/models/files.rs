@@ -15,6 +15,20 @@ pub struct FileUpload {
     pub bytes: Bytes,
 }
 
+/// A validated upload with all metadata computed before storage is touched.
+struct PreparedUpload {
+    uid: Uuid,
+    original_name: String,
+    content_type: String,
+    kind: &'static str,
+    byte_size: i64,
+    checksum: String,
+    extension: String,
+    width: Option<i64>,
+    height: Option<i64>,
+    bytes: Bytes,
+}
+
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
     async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
@@ -89,15 +103,26 @@ impl Model {
         .await
     }
 
-    /// Store one attachment in a project folder and record its metadata.
-    ///
-    /// The blob is uploaded through Loco storage and the database row is
-    /// inserted afterwards. If the insert fails, the uploaded blob is removed
-    /// best-effort so a failed request does not leave a permanent orphan.
+    /// Every file in a project, including files in nested folders.
     ///
     /// # Errors
-    /// Returns a validation error for an empty or unsupported upload, or the
-    /// storage/database error that aborted the operation.
+    /// Returns a database error when the query fails.
+    pub async fn list_for_project(
+        db: &DatabaseConnection,
+        project_id: i64,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .inner_join(super::folders::Entity)
+            .filter(super::folders::Column::ProjectId.eq(project_id))
+            .all(db)
+            .await?)
+    }
+
+    /// Store one attachment in a project folder and record its metadata.
+    ///
+    /// # Errors
+    /// Returns the validation or storage/database error that aborted the
+    /// operation.
     pub async fn create_from_upload(
         db: &DatabaseConnection,
         storage: &Storage,
@@ -105,54 +130,88 @@ impl Model {
         folder: &super::folders::Model,
         upload: FileUpload,
     ) -> ModelResult<Self> {
+        let mut files =
+            Self::create_from_uploads(db, storage, project, folder, vec![upload]).await?;
+        files
+            .pop()
+            .ok_or_else(|| ModelError::msg("upload produced no file"))
+    }
+
+    /// Store one or more attachments in a project folder.
+    ///
+    /// All uploads are validated before any bytes are written. Blobs are
+    /// uploaded first, then all metadata rows are inserted in one transaction.
+    /// A failure removes any blobs already written so a request does not leave
+    /// permanent orphans.
+    ///
+    /// # Errors
+    /// Returns a validation error for an empty, unsupported, or oversized
+    /// upload, or the storage/database error that aborted the operation.
+    pub async fn create_from_uploads(
+        db: &DatabaseConnection,
+        storage: &Storage,
+        project: &super::projects::Model,
+        folder: &super::folders::Model,
+        uploads: Vec<FileUpload>,
+    ) -> ModelResult<Vec<Self>> {
         if folder.project_id != project.id {
             return Err(ModelError::EntityNotFound);
         }
-
-        let original_name = safe_original_name(&upload.original_name)
-            .ok_or_else(|| crate::models::field_error("file", "required"))?;
-        if original_name.chars().count() > 255 {
-            return Err(crate::models::field_error("file", "too_long"));
-        }
-        if upload.bytes.is_empty() {
-            return Err(crate::models::field_error("file", "empty"));
+        if uploads.is_empty() {
+            return Err(crate::models::field_error("file", "required"));
         }
 
-        let (content_type, kind) =
-            resolve_media_type(&original_name, upload.content_type.as_deref())
-                .ok_or_else(|| crate::models::field_error("file", "unsupported_type"))?;
-        let byte_size = i64::try_from(upload.bytes.len())
-            .map_err(|_| crate::models::field_error("file", "too_large"))?;
+        let prepared = uploads
+            .into_iter()
+            .map(prepare_upload)
+            .collect::<ModelResult<Vec<_>>>()?;
 
-        let uid = Uuid::new_v4();
-        let extension = storage_extension(&original_name, &content_type);
-        let storage_key = format!("projects/{}/{}/{uid}.{extension}", project.uid, folder.uid);
-        let checksum = sha256_hex(&upload.bytes);
-
-        storage
-            .upload(Path::new(&storage_key), &upload.bytes)
-            .await
-            .map_err(ModelError::wrap)?;
-
-        let inserted = ActiveModel {
-            uid: ActiveValue::Set(uid),
-            folder_id: ActiveValue::Set(folder.id),
-            original_name: ActiveValue::Set(original_name),
-            storage_key: ActiveValue::Set(storage_key.clone()),
-            content_type: ActiveValue::Set(content_type),
-            kind: ActiveValue::Set(kind.to_string()),
-            byte_size: ActiveValue::Set(byte_size),
-            checksum: ActiveValue::Set(checksum),
-            ..Default::default()
+        let mut storage_keys = Vec::with_capacity(prepared.len());
+        for upload in &prepared {
+            let storage_key = format!(
+                "projects/{}/{}/{}.{}",
+                project.uid, folder.uid, upload.uid, upload.extension
+            );
+            if let Err(error) = storage.upload(Path::new(&storage_key), &upload.bytes).await {
+                cleanup_blobs(storage, &storage_keys).await;
+                return Err(ModelError::wrap(error));
+            }
+            storage_keys.push(storage_key);
         }
-        .insert(db)
+
+        let inserted = async {
+            let txn = db.begin().await?;
+            let mut inserted = Vec::with_capacity(prepared.len());
+
+            for (upload, storage_key) in prepared.iter().zip(storage_keys.iter()) {
+                let file = ActiveModel {
+                    uid: ActiveValue::Set(upload.uid),
+                    folder_id: ActiveValue::Set(folder.id),
+                    original_name: ActiveValue::Set(upload.original_name.clone()),
+                    storage_key: ActiveValue::Set(storage_key.clone()),
+                    content_type: ActiveValue::Set(upload.content_type.clone()),
+                    kind: ActiveValue::Set(upload.kind.to_string()),
+                    byte_size: ActiveValue::Set(upload.byte_size),
+                    checksum: ActiveValue::Set(upload.checksum.clone()),
+                    width: ActiveValue::Set(upload.width),
+                    height: ActiveValue::Set(upload.height),
+                    ..Default::default()
+                }
+                .insert(&txn)
+                .await?;
+                inserted.push(file);
+            }
+
+            txn.commit().await?;
+            Ok(inserted)
+        }
         .await;
 
         match inserted {
-            Ok(file) => Ok(file),
+            Ok(files) => Ok(files),
             Err(error) => {
-                let _ = storage.delete(Path::new(&storage_key)).await;
-                Err(error.into())
+                cleanup_blobs(storage, &storage_keys).await;
+                Err(error)
             }
         }
     }
@@ -201,6 +260,45 @@ impl Model {
         file.into_active_model().delete(db).await?;
         Ok(())
     }
+}
+
+async fn cleanup_blobs(storage: &Storage, storage_keys: &[String]) {
+    for storage_key in storage_keys {
+        let _ = storage.delete(Path::new(storage_key)).await;
+    }
+}
+
+fn prepare_upload(upload: FileUpload) -> ModelResult<PreparedUpload> {
+    let original_name = safe_original_name(&upload.original_name)
+        .ok_or_else(|| crate::models::field_error("file", "required"))?;
+    if original_name.chars().count() > 255 {
+        return Err(crate::models::field_error("file", "too_long"));
+    }
+    if upload.bytes.is_empty() {
+        return Err(crate::models::field_error("file", "empty"));
+    }
+
+    let (content_type, kind) =
+        resolve_media_type(&original_name, upload.content_type.as_deref())
+            .ok_or_else(|| crate::models::field_error("file", "unsupported_type"))?;
+    let byte_size = i64::try_from(upload.bytes.len())
+        .map_err(|_| crate::models::field_error("file", "too_large"))?;
+    let extension = storage_extension(&original_name, &content_type);
+    let checksum = sha256_hex(&upload.bytes);
+    let (width, height) = media_dimensions(kind, &upload.bytes);
+
+    Ok(PreparedUpload {
+        uid: Uuid::new_v4(),
+        original_name,
+        content_type,
+        kind,
+        byte_size,
+        checksum,
+        extension,
+        width,
+        height,
+        bytes: upload.bytes,
+    })
 }
 
 /// The last path component of an upload, stripped of control characters.
@@ -279,6 +377,92 @@ fn storage_extension(original_name: &str, content_type: &str) -> String {
                 .map(|extension| (*extension).to_string())
         })
         .unwrap_or_else(|| "bin".to_string())
+}
+
+/// Pixel dimensions for images and common ISO-BMFF video containers.
+///
+/// Audio and unsupported video containers keep their metadata columns null;
+/// the client renders those as an em dash.
+fn media_dimensions(kind: &str, bytes: &[u8]) -> (Option<i64>, Option<i64>) {
+    let dimensions = match kind {
+        "image" => imagesize::blob_size(bytes).ok().and_then(|size| {
+            Some((
+                i64::try_from(size.width).ok()?,
+                i64::try_from(size.height).ok()?,
+            ))
+        }),
+        "video" => mp4_dimensions(bytes),
+        _ => None,
+    };
+
+    match dimensions {
+        Some((width, height)) if width > 0 && height > 0 => (Some(width), Some(height)),
+        _ => (None, None),
+    }
+}
+
+/// Read the first non-zero `tkhd` track dimensions from an MP4/MOV file.
+///
+/// Only the box headers needed for `moov/trak/tkhd` are inspected. Invalid or
+/// unsupported files simply return `None`; they have already passed the
+/// extension-based media validation.
+fn mp4_dimensions(bytes: &[u8]) -> Option<(i64, i64)> {
+    find_tkhd_dimensions(bytes)
+}
+
+fn find_tkhd_dimensions(data: &[u8]) -> Option<(i64, i64)> {
+    let mut offset = 0usize;
+
+    while offset.checked_add(8)? <= data.len() {
+        let size32 = u32::from_be_bytes(data.get(offset..offset + 4)?.try_into().ok()?);
+        let kind = data.get(offset + 4..offset + 8)?;
+        let (header_size, box_size) = match size32 {
+            1 => {
+                if offset.checked_add(16)? > data.len() {
+                    return None;
+                }
+                let size64 =
+                    u64::from_be_bytes(data.get(offset + 8..offset + 16)?.try_into().ok()?);
+                (16usize, usize::try_from(size64).ok()?)
+            }
+            0 => (8usize, data.len().saturating_sub(offset)),
+            size => (8usize, usize::try_from(size).ok()?),
+        };
+
+        if box_size < header_size || offset.checked_add(box_size)? > data.len() {
+            return None;
+        }
+
+        let body = data.get(offset + header_size..offset + box_size)?;
+        if kind == b"tkhd" {
+            if let Some(dimensions) = tkhd_dimensions(body) {
+                return Some(dimensions);
+            }
+        } else if matches!(kind, b"moov" | b"trak" | b"mdia") {
+            if let Some(dimensions) = find_tkhd_dimensions(body) {
+                return Some(dimensions);
+            }
+        }
+
+        offset = offset.checked_add(box_size)?;
+    }
+
+    None
+}
+
+fn tkhd_dimensions(body: &[u8]) -> Option<(i64, i64)> {
+    let version = *body.first()?;
+    let width_offset = if version == 1 { 88 } else { 76 };
+    let width = u32::from_be_bytes(body.get(width_offset..width_offset + 4)?.try_into().ok()?);
+    let height = u32::from_be_bytes(
+        body.get(width_offset + 4..width_offset + 8)?
+            .try_into()
+            .ok()?,
+    );
+
+    let width = i64::from(width / 65_536);
+    let height = i64::from(height / 65_536);
+    (width > 0 && height > 0).then_some((width, height))
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {

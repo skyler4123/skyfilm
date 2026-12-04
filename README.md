@@ -162,6 +162,7 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 | `mockups/` | design-team mockups and intake notes; never served or scanned |
 | `assets/views/design/kitchen_sink.html` | canonical snippet catalog at `/design` |
 | `assets/views/projects/index.html` | Shell-First projects demo at `/projects` |
+| `assets/views/assets/` | Shell-First project chooser and folder browser at `/assets` |
 | `tests/styling.rs` | design-token guard |
 
 ### Tailwind source
@@ -231,9 +232,10 @@ copy its palette, fonts, Tailwind config, or custom CSS.
   palette classes, arbitrary colors, `dark:` color overrides, and literal
   inline colors.
 - Need an avatar or placeholder image? Use the committed sample at
-  `sample/image/sample.png`; `sample/audio/sample.mp3` and
-  `sample/video/sample.mp4` are there for media surfaces too. Do not hotlink an
-  external placeholder service or add a new binary for this.
+  `sample/image/sample.png`; `sample/image/sample.jpg`,
+  `sample/image/sample.webp`, `sample/audio/sample.mp3`, and
+  `sample/video/sample.mp4` are there for media surfaces and format tests too.
+  Do not hotlink an external placeholder service or add a new binary for this.
 
 Before calling a mockup done:
 
@@ -277,19 +279,25 @@ i18n dictionary, and definition of done.
 ### Media files and project folders
 
 Every project owns one root folder (`Files`), created in the same transaction
-as the project. Uploaded images, audio, and video are stored through Loco's
-storage abstraction under the configured local root (`storage/development`,
-`storage/test`, or `storage`); the database keeps the metadata, checksum, MIME
-type, and storage key.
+as the project. Folders can contain nested folders and files. Uploaded images,
+audio, and video are stored through Loco's storage abstraction under the
+configured local root (`storage/development`, `storage/test`, or `storage`);
+the database keeps the metadata, checksum, MIME type, storage key, and known
+pixel resolution.
 
-- `GET /projects/{uid}/folder` — folder and paginated files
-- `POST /projects/{uid}/folder/files` — multipart upload, field `file`
+- `GET /assets` — Shell-First project chooser for the Assets sidebar item
+- `GET /projects/{uid}/assets` — project root folder, folder browser
+- `GET /projects/{uid}/assets/{folder_uid}` — nested folder browser
+- `POST /projects/{uid}/assets/{folder_uid}/folders` — create a child folder
+- `POST /projects/{uid}/assets/{folder_uid}/files` — multipart upload, repeat
+  part `file` to upload several files at once
 - `GET /files/{uid}` — file metadata
 - `GET /files/{uid}/content` — stored bytes
 - `DELETE /files/{uid}` — metadata and blob
 
-Deleting a project removes its folder, files, and stored blobs. These tables
-are separate from the existing `assets` / `asset_versions` model. Read
+The Assets page supports the Upload button and drag-and-drop. Deleting a
+project removes its folder tree, files, and stored blobs. These tables are
+separate from the existing `assets` / `asset_versions` model. Read
 [`docs/MEDIA_FILES.md`](docs/MEDIA_FILES.md) for the schema, storage layout,
 limits, validation rules, and curl examples using `sample/`.
 

@@ -49,6 +49,9 @@ async fn shell_contains_no_records() {
         assert!(text.contains(r#"data-projects--index-json-url-value="/projects.json""#));
         assert!(text
             .contains(r#"data-projects--index-member-url-template-value="/projects/{uid}.json""#));
+        assert!(text.contains(
+            r#"data-projects--index-assets-url-template-value="/projects/{uid}/assets""#
+        ));
         assert!(text.contains(r#"data-projects--index-target="content""#));
         assert!(text.contains(r#"data-projects--index-target="toolbar""#));
         assert!(text.contains(r#"data-testid="projects-new""#));
