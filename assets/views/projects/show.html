@@ -1,0 +1,118 @@
+{% extends "layouts/app.html" %}
+
+{% block page %}
+<div
+  class="mx-auto flex max-w-7xl flex-col gap-6"
+  data-controller="projects--show"
+  data-projects--show-json-url-value="{{ json_url_template }}"
+  data-projects--show-scene-url-template-value="{{ scene_url_template }}"
+  data-projects--show-version-create-url-template-value="{{ version_create_url_template }}"
+  data-projects--show-version-url-template-value="{{ version_url_template }}"
+  data-projects--show-version-render-url-template-value="{{ version_render_url_template }}"
+  data-projects--show-assets-url-template-value="{{ assets_url_template }}"
+  data-projects--show-login-url-value="{{ login_url }}"
+  data-projects--show-error-value="{% if show_error %}true{% else %}false{% endif %}"
+  data-testid="project-dashboard"
+>
+  <header class="flex flex-col gap-4">
+    <nav class="flex items-center gap-2 text-sm" aria-label="Breadcrumb">
+      <a href="/projects" class="inline-flex cursor-pointer items-center gap-1 text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
+        <span>{{ t(key="project-dashboard-back", lang=locale) }}</span>
+      </a>
+    </nav>
+
+    <div class="flex flex-col gap-1">
+      <h1 class="text-3xl font-bold text-foreground">{{ t(key="project-dashboard-title", lang=locale) }}</h1>
+      <p class="max-w-2xl text-sm text-muted-foreground">{{ t(key="project-dashboard-subtitle", lang=locale) }}</p>
+    </div>
+  </header>
+
+  <div
+    id="project-content"
+    class="flex flex-col gap-6"
+    data-projects--show-target="content"
+    aria-busy="true"
+    data-testid="project-content"
+  >
+    <span class="sr-only">{{ t(key="project-dashboard-loading", lang=locale) }}</span>
+
+    <div class="rounded-xl border border-line bg-card p-6 shadow-sm">
+      <div class="h-4 w-32 animate-pulse rounded bg-muted"></div>
+      <div class="mt-3 h-8 w-2/3 animate-pulse rounded bg-muted"></div>
+      <div class="mt-3 h-3 w-full animate-pulse rounded bg-muted"></div>
+      <div class="mt-2 h-3 w-4/5 animate-pulse rounded bg-muted"></div>
+    </div>
+
+    <div class="rounded-xl border border-line bg-card p-6 shadow-sm">
+      <div class="h-5 w-40 animate-pulse rounded bg-muted"></div>
+      <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="h-20 animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-20 animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-10 animate-pulse rounded-lg bg-muted"></div>
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-line bg-card p-6 shadow-sm">
+      <div class="h-6 w-1/3 animate-pulse rounded bg-muted"></div>
+      <div class="mt-4 space-y-3">
+        <div class="h-3 w-full animate-pulse rounded bg-muted"></div>
+        <div class="h-3 w-5/6 animate-pulse rounded bg-muted"></div>
+        <div class="h-3 w-2/3 animate-pulse rounded bg-muted"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="client-i18n">
+{
+  "common-error": {{ t(key="common-error", lang=locale) | json_encode() | safe }},
+  "common-retry": {{ t(key="common-retry", lang=locale) | json_encode() | safe }},
+  "projects-no-logline": {{ t(key="projects-no-logline", lang=locale) | json_encode() | safe }},
+  "projects-assets": {{ t(key="projects-assets", lang=locale) | json_encode() | safe }},
+  "projects-status-draft": {{ t(key="projects-status-draft", lang=locale) | json_encode() | safe }},
+  "projects-status-active": {{ t(key="projects-status-active", lang=locale) | json_encode() | safe }},
+  "projects-status-archived": {{ t(key="projects-status-archived", lang=locale) | json_encode() | safe }},
+  "projects-sign-in-title": {{ t(key="projects-sign-in-title", lang=locale) | json_encode() | safe }},
+  "projects-sign-in-body": {{ t(key="projects-sign-in-body", lang=locale) | json_encode() | safe }},
+  "projects-sign-in-action": {{ t(key="projects-sign-in-action", lang=locale) | json_encode() | safe }},
+  "project-dashboard-scenes": {{ t(key="project-dashboard-scenes", lang=locale) | json_encode() | safe }},
+  "project-dashboard-new-scene-title": {{ t(key="project-dashboard-new-scene-title", lang=locale) | json_encode() | safe }},
+  "project-dashboard-new-scene-body": {{ t(key="project-dashboard-new-scene-body", lang=locale) | json_encode() | safe }},
+  "project-dashboard-slugline": {{ t(key="project-dashboard-slugline", lang=locale) | json_encode() | safe }},
+  "project-dashboard-slugline-placeholder": {{ t(key="project-dashboard-slugline-placeholder", lang=locale) | json_encode() | safe }},
+  "project-dashboard-summary": {{ t(key="project-dashboard-summary", lang=locale) | json_encode() | safe }},
+  "project-dashboard-summary-placeholder": {{ t(key="project-dashboard-summary-placeholder", lang=locale) | json_encode() | safe }},
+  "project-dashboard-create-scene": {{ t(key="project-dashboard-create-scene", lang=locale) | json_encode() | safe }},
+  "project-dashboard-scenes-title": {{ t(key="project-dashboard-scenes-title", lang=locale) | json_encode() | safe }},
+  "project-dashboard-empty-title": {{ t(key="project-dashboard-empty-title", lang=locale) | json_encode() | safe }},
+  "project-dashboard-empty-body": {{ t(key="project-dashboard-empty-body", lang=locale) | json_encode() | safe }},
+  "project-dashboard-scene": {{ t(key="project-dashboard-scene", lang=locale) | json_encode() | safe }},
+  "project-dashboard-shot": {{ t(key="project-dashboard-shot", lang=locale) | json_encode() | safe }},
+  "project-dashboard-no-shot": {{ t(key="project-dashboard-no-shot", lang=locale) | json_encode() | safe }},
+  "project-dashboard-new-version": {{ t(key="project-dashboard-new-version", lang=locale) | json_encode() | safe }},
+  "project-dashboard-version": {{ t(key="project-dashboard-version", lang=locale) | json_encode() | safe }},
+  "project-dashboard-prompt": {{ t(key="project-dashboard-prompt", lang=locale) | json_encode() | safe }},
+  "project-dashboard-prompt-placeholder": {{ t(key="project-dashboard-prompt-placeholder", lang=locale) | json_encode() | safe }},
+  "project-dashboard-no-prompt": {{ t(key="project-dashboard-no-prompt", lang=locale) | json_encode() | safe }},
+  "project-dashboard-renderer": {{ t(key="project-dashboard-renderer", lang=locale) | json_encode() | safe }},
+  "project-dashboard-save": {{ t(key="project-dashboard-save", lang=locale) | json_encode() | safe }},
+  "project-dashboard-render": {{ t(key="project-dashboard-render", lang=locale) | json_encode() | safe }},
+  "project-dashboard-rendering": {{ t(key="project-dashboard-rendering", lang=locale) | json_encode() | safe }},
+  "project-dashboard-completed-hint": {{ t(key="project-dashboard-completed-hint", lang=locale) | json_encode() | safe }},
+  "project-dashboard-failed": {{ t(key="project-dashboard-failed", lang=locale) | json_encode() | safe }},
+  "project-dashboard-outputs": {{ t(key="project-dashboard-outputs", lang=locale) | json_encode() | safe }},
+  "project-dashboard-no-outputs": {{ t(key="project-dashboard-no-outputs", lang=locale) | json_encode() | safe }},
+  "project-dashboard-file-unavailable": {{ t(key="project-dashboard-file-unavailable", lang=locale) | json_encode() | safe }},
+  "project-dashboard-download": {{ t(key="project-dashboard-download", lang=locale) | json_encode() | safe }},
+  "render-status-pending": {{ t(key="render-status-pending", lang=locale) | json_encode() | safe }},
+  "render-status-queued": {{ t(key="render-status-queued", lang=locale) | json_encode() | safe }},
+  "render-status-rendering": {{ t(key="render-status-rendering", lang=locale) | json_encode() | safe }},
+  "render-status-completed": {{ t(key="render-status-completed", lang=locale) | json_encode() | safe }},
+  "render-status-failed": {{ t(key="render-status-failed", lang=locale) | json_encode() | safe }},
+  "renderer-mock": {{ t(key="renderer-mock", lang=locale) | json_encode() | safe }}
+}
+</script>
+{% endblock %}

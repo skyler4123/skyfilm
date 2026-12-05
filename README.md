@@ -276,6 +276,31 @@ resolved user. In the current local stage that user comes from Init, so open
 path. Read [`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file layout,
 i18n dictionary, and definition of done.
 
+### Project dashboard
+
+`GET /projects/{uid}` is the Shell-First artist dashboard. Its HTML response is
+only the shell, skeleton, URL templates, and client i18n dictionary.
+`GET /projects/{uid}.json` is the page data: the project, its scenes, shots,
+versions, prompts, and rendered output files. A Stimulus page controller at
+`assets/static/javascript/controllers/projects/show_controller.js` composes the
+content.
+
+Actions are deliberately plain browser forms. They post, redirect with `303`,
+and reload the whole page, so the shell and JSON contract always rebuild the
+content from server data. There is no client-side mutation or component
+patching.
+
+- `POST /projects/{uid}/scenes` — create a scene, its first shot, and version 1
+- `POST /projects/{uid}/shots/{shot_uid}/versions` — create the next version
+- `POST /projects/{uid}/shots/{shot_uid}/versions/{version_uid}` — save the
+  prompt and renderer
+- `POST /projects/{uid}/shots/{shot_uid}/versions/{version_uid}/render` —
+  enqueue a render; the browser form waits briefly for the local Mock renderer
+  before redirecting
+
+The renderer select currently offers `Mock` only. Rendered files are shown
+inline as video, image, and audio, with a download link.
+
 ### Media files and project folders
 
 Every project owns one root folder (`Files`), created in the same transaction

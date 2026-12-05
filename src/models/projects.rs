@@ -98,6 +98,42 @@ pub struct ProjectListResult {
     pub meta: PagerMeta,
 }
 
+/// The project dashboard data: the project plus its scene tree.
+#[derive(Debug)]
+pub struct ProjectDashboard {
+    pub project: Model,
+    pub scenes: Vec<SceneDashboard>,
+    pub has_active_render: bool,
+}
+
+/// One scene and its shots.
+#[derive(Debug)]
+pub struct SceneDashboard {
+    pub scene: super::scenes::Model,
+    pub shots: Vec<ShotDashboard>,
+}
+
+/// One shot and its versions.
+#[derive(Debug)]
+pub struct ShotDashboard {
+    pub shot: super::shots::Model,
+    pub versions: Vec<VersionDashboard>,
+}
+
+/// One shot version and the files it produced.
+#[derive(Debug)]
+pub struct VersionDashboard {
+    pub version: super::shot_versions::Model,
+    pub outputs: Vec<OutputDashboard>,
+}
+
+/// One rendered output and its stored file, when linked.
+#[derive(Debug)]
+pub struct OutputDashboard {
+    pub output: super::shot_version_outputs::Model,
+    pub file: Option<super::files::Model>,
+}
+
 fn validate_status(status: &str) -> Result<(), ModelError> {
     if matches!(status, "draft" | "active" | "archived") {
         Ok(())
@@ -562,12 +598,72 @@ impl Model {
             .await?)
     }
 
-    /// Scenes in this project.
+    /// Scenes in this project, in production order.
     ///
     /// # Errors
     /// Returns a database error when the query fails.
     pub async fn scenes(&self, db: &DatabaseConnection) -> ModelResult<Vec<super::scenes::Model>> {
-        Ok(self.find_related(super::scenes::Entity).all(db).await?)
+        Ok(self
+            .find_related(super::scenes::Entity)
+            .order_by_asc(super::scenes::Column::Position)
+            .order_by_asc(super::scenes::Column::SceneNumber)
+            .all(db)
+            .await?)
+    }
+
+    /// Load the scene/shot/version tree for the Shell-First project dashboard.
+    ///
+    /// This is the read model behind `GET /projects/{uid}.json`. The list is
+    /// intentionally loaded in full: the local single-user stage has a small
+    /// number of scenes and renders.
+    ///
+    /// # Errors
+    /// Returns a database error when any part of the tree cannot be loaded.
+    pub async fn dashboard(&self, db: &DatabaseConnection) -> ModelResult<ProjectDashboard> {
+        let mut has_active_render = false;
+        let mut scene_dashboards = Vec::new();
+
+        for scene in self.scenes(db).await? {
+            let mut shot_dashboards = Vec::new();
+
+            for shot in scene.shots(db).await? {
+                let mut version_dashboards = Vec::new();
+
+                for version in shot.versions(db).await? {
+                    if matches!(
+                        version.status.as_str(),
+                        super::shot_versions::STATUS_QUEUED
+                            | super::shot_versions::STATUS_RENDERING
+                    ) {
+                        has_active_render = true;
+                    }
+
+                    let mut outputs = Vec::new();
+                    for output in version.outputs(db).await? {
+                        let file = output.file(db).await?;
+                        outputs.push(OutputDashboard { output, file });
+                    }
+
+                    version_dashboards.push(VersionDashboard { version, outputs });
+                }
+
+                shot_dashboards.push(ShotDashboard {
+                    shot,
+                    versions: version_dashboards,
+                });
+            }
+
+            scene_dashboards.push(SceneDashboard {
+                scene,
+                shots: shot_dashboards,
+            });
+        }
+
+        Ok(ProjectDashboard {
+            project: self.clone(),
+            scenes: scene_dashboards,
+            has_active_render,
+        })
     }
 
     /// Script elements in this project.

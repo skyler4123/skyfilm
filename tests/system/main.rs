@@ -7,4 +7,5 @@ mod assets;
 mod design;
 mod harness;
 mod home;
+mod project_dashboard;
 mod projects;

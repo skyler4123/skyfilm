@@ -68,6 +68,7 @@ impl Hooks for App {
             .add_route(controllers::files::routes())
             .add_route(controllers::page::routes())
             .add_route(controllers::projects::routes())
+            .add_route(controllers::scenes::routes())
             .add_route(controllers::session::routes())
             .add_route(controllers::shot_versions::routes())
     }
