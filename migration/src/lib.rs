@@ -16,6 +16,7 @@ mod m20261202_000010_platform_metering;
 
 mod m20261203_130755_folders;
 mod m20261203_130851_files;
+mod m20261205_000001_shot_version_folders;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -35,6 +36,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261202_000010_platform_metering::Migration),
             Box::new(m20261203_130755_folders::Migration),
             Box::new(m20261203_130851_files::Migration),
+            Box::new(m20261205_000001_shot_version_folders::Migration),
             // inject-above (do not remove this comment)
         ]
     }

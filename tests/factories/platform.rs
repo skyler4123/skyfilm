@@ -56,6 +56,12 @@ impl RenderAdapterConfigFactory {
         self.enabled = Some(enabled);
         self
     }
+
+    #[must_use]
+    pub fn config_json(mut self, config_json: serde_json::Value) -> Self {
+        self.config_json = Some(config_json);
+        self
+    }
 }
 
 #[async_trait::async_trait]

@@ -16,6 +16,19 @@ impl ActiveModelBehavior for ActiveModel {
         }
         Ok(this)
     }
+
+    /// Create the shot's folder below the project's `Shots` folder.
+    async fn after_save<C>(model: Model, db: &C, insert: bool) -> std::result::Result<Model, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        if insert {
+            super::folders::Model::ensure_for_shot(db, &model)
+                .await
+                .map_err(|error| DbErr::Custom(error.to_string()))?;
+        }
+        Ok(model)
+    }
 }
 
 impl Model {
@@ -26,6 +39,24 @@ impl Model {
     pub async fn find_by_uid(db: &DatabaseConnection, uid: Uuid) -> ModelResult<Self> {
         let model = Entity::find().filter(Column::Uid.eq(uid)).one(db).await?;
         model.ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Find a shot by public UID only when it belongs to the given project.
+    ///
+    /// # Errors
+    /// Returns `ModelError::EntityNotFound` when the shot is missing or belongs
+    /// to another project.
+    pub async fn find_in_project(
+        db: &DatabaseConnection,
+        project_id: i64,
+        uid: Uuid,
+    ) -> ModelResult<Self> {
+        Entity::find()
+            .filter(Column::ProjectId.eq(project_id))
+            .filter(Column::Uid.eq(uid))
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
     }
 
     /// Find a shot by its project-local code.
@@ -65,6 +96,16 @@ impl Model {
         db: &DatabaseConnection,
     ) -> ModelResult<Option<super::scenes::Model>> {
         Ok(self.find_related(super::scenes::Entity).one(db).await?)
+    }
+
+    /// The folder that owns this shot's media, below the project `Shots`
+    /// folder.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the folder is missing, or a database
+    /// error.
+    pub async fn folder(&self, db: &DatabaseConnection) -> ModelResult<super::folders::Model> {
+        super::folders::Model::find_for_shot(db, self.id).await
     }
 
     /// All generation/render versions of this shot.

@@ -101,6 +101,17 @@ storage:
   kind: Local
   path: storage/test
 
+# Render tests use ForegroundBlocking workers, so the Mock renderer must
+# complete without a real delay.
+settings:
+  render:
+    default_adapter: mock
+    poll_interval_ms: 0
+    timeout_ms: 60000
+    mock:
+      delay_ms: 0
+      fail: false
+
 # Authentication Configuration
 auth:
   # JWT authentication

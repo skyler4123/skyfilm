@@ -7,3 +7,4 @@ pub mod files;
 pub mod page;
 pub mod projects;
 pub mod session;
+pub mod shot_versions;

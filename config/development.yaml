@@ -116,6 +116,17 @@ storage:
   kind: Local
   path: storage/development
 
+# Render adapter settings. Adapter-specific connection details live in
+# `render_adapter_configs`; these are the defaults the worker uses.
+settings:
+  render:
+    default_adapter: mock
+    poll_interval_ms: 250
+    timeout_ms: 600000
+    mock:
+      delay_ms: 2000
+      fail: false
+
 # Authentication Configuration
 auth:
   # JWT authentication

@@ -28,6 +28,9 @@ shadowed. `File` is a safe name here.
 
 ```
 projects 1 ─── 1 root folders 1 ─── * folders (parent_id) 1 ─── * files
+                         │
+                         ├── 1 Shots folder ─── * shot folders (shot_id)
+                         │                       └── * version folders (shot_version_id)
 ```
 
 ### `folders`
@@ -39,11 +42,20 @@ projects 1 ─── 1 root folders 1 ─── * folders (parent_id) 1 ──�
 | `project_id` | bigint | FK to `projects`, cascade |
 | `parent_id` | bigint, nullable | FK to `folders`, cascade; null on the root |
 | `name` | string | display name; the auto-created root folder is `Files` |
+| `shot_id` | bigint, nullable | FK to `shots`, cascade; unique; set on a shot folder |
+| `shot_version_id` | bigint, nullable | FK to `shot_versions`, cascade; unique; set on a version folder |
 | `created_at`, `updated_at` | timestamp with time zone | |
 
 A project has exactly one root folder (`parent_id IS NULL`), enforced by a
 partial unique index on `project_id`. Child folders may repeat the project ID;
 the model rejects duplicate sibling names inside the same parent.
+
+Creating a project also creates the system `Shots` folder below the root.
+Creating a shot creates `Files/Shots/{shot.code}`. Creating a shot version
+creates `Files/Shots/{shot.code}/v{version_number}`. The version folder is the
+one that owns rendered media; it is linked by `shot_version_id`, while the shot
+folder is linked by `shot_id`. `Shots` is a reserved name and cannot be created
+as a user folder.
 
 ### `files`
 
@@ -106,11 +118,16 @@ rows remain.
 
 ## Project lifecycle
 
-- Creating a project inserts its root folder in `Project`'s `after_save` hook.
-  `Project::create_for_user` already runs inside a transaction, so the project
-  and folder commit together.
+- Creating a project inserts its root folder and the system `Shots` folder in
+  `Project`'s `after_save` hook. `Project::create_for_user` already runs inside
+  a transaction, so the project and folders commit together.
+- Creating a shot inserts `Files/Shots/{shot.code}` in the shot's `after_save`
+  hook. Creating a shot version inserts `.../v{version_number}` in the
+  version's `after_save` hook. Both hooks use the same transaction as the
+  parent insert.
 - The partial unique index on `folders.project_id` rejects a second root folder
-  for a project.
+  for a project. Unique indexes on `shot_id` and `shot_version_id` keep one
+  folder per shot and one per version.
 - Deleting a project removes every stored blob in its folder tree, then deletes
   the project row. Foreign-key cascades remove all nested folders and file rows.
 - There is no folder delete endpoint. Files are deleted individually or with
@@ -170,6 +187,15 @@ Folder contents use the same envelope for root and nested folders:
   }
 }
 ```
+
+Folder contents accept `?kind=image`, `?kind=audio`, or `?kind=video` to filter
+the file list by media type. This is how a shot version folder shows its mixed
+renders at one level without audio/image/video subfolders. An unknown kind
+returns a 422 field error on `kind`.
+
+Rendered shot version outputs link to their `files` rows through
+`shot_version_outputs.file_id`; see
+[`RENDER_ADAPTERS.md`](RENDER_ADAPTERS.md) for the render flow.
 
 ### Create a folder
 
@@ -296,16 +322,21 @@ already deleted. The response is:
   and MP4 samples
 - pagination, validation errors, and organization scoping
 - project deletion removing metadata and blobs from nested folders
+- the automatic `Shots/{code}/v{n}` folder hierarchy
+- server-side filtering by media kind
 
 `tests/system/assets.rs` is the browser test: project chooser, nested folder
 creation, Upload button wiring, drag-and-drop multi-file upload, metadata
 rendering, and persistence after refresh.
 
+`tests/workers/render.rs` covers render outputs being stored in the version
+folder and linked from `shot_version_outputs`.
+
 ## Future work
 
 - Folder rename, move, and delete.
-- Link `files` from `asset_versions` or shot outputs instead of duplicating
-  storage metadata there.
+- Link `files` from `asset_versions` instead of duplicating storage metadata
+  there. Shot outputs already link through `shot_version_outputs.file_id`.
 - Streaming uploads and downloads for large video files.
 - Duration metadata for audio and video.
 - Deduplication and quota accounting using `checksum` and `byte_size`.

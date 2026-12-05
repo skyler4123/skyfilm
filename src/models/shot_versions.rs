@@ -2,6 +2,13 @@ use loco_rs::prelude::*;
 
 pub use super::_entities::shot_versions::{ActiveModel, Column, Entity, Model};
 
+/// Render states stored on `shot_versions.status`.
+pub const STATUS_PENDING: &str = "pending";
+pub const STATUS_QUEUED: &str = "queued";
+pub const STATUS_RENDERING: &str = "rendering";
+pub const STATUS_COMPLETED: &str = "completed";
+pub const STATUS_FAILED: &str = "failed";
+
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
     async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
@@ -16,6 +23,19 @@ impl ActiveModelBehavior for ActiveModel {
         }
         Ok(this)
     }
+
+    /// Create the `v{number}` folder that owns this version's renders.
+    async fn after_save<C>(model: Model, db: &C, insert: bool) -> std::result::Result<Model, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        if insert {
+            super::folders::Model::ensure_for_shot_version(db, &model)
+                .await
+                .map_err(|error| DbErr::Custom(error.to_string()))?;
+        }
+        Ok(model)
+    }
 }
 
 impl Model {
@@ -26,6 +46,24 @@ impl Model {
     pub async fn find_by_uid(db: &DatabaseConnection, uid: Uuid) -> ModelResult<Self> {
         let model = Entity::find().filter(Column::Uid.eq(uid)).one(db).await?;
         model.ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Find a version by public UID only when it belongs to the given shot.
+    ///
+    /// # Errors
+    /// Returns `ModelError::EntityNotFound` when the version is missing or
+    /// belongs to another shot.
+    pub async fn find_in_shot(
+        db: &DatabaseConnection,
+        shot_id: i64,
+        uid: Uuid,
+    ) -> ModelResult<Self> {
+        Entity::find()
+            .filter(Column::ShotId.eq(shot_id))
+            .filter(Column::Uid.eq(uid))
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
     }
 
     /// Find a version by its number inside a shot.
@@ -43,6 +81,15 @@ impl Model {
             .one(db)
             .await?;
         model.ok_or(ModelError::EntityNotFound)
+    }
+
+    /// The folder that owns this version's rendered assets.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the folder is missing, or a database
+    /// error.
+    pub async fn folder(&self, db: &DatabaseConnection) -> ModelResult<super::folders::Model> {
+        super::folders::Model::find_for_shot_version(db, self.id).await
     }
 
     /// The shot this version belongs to.

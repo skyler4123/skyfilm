@@ -50,6 +50,8 @@ pub enum Relation {
         on_delete = "SetNull"
     )]
     CameraPresetVersions,
+    #[sea_orm(has_one = "super::folders::Entity")]
+    Folders,
     #[sea_orm(
         belongs_to = "super::prompt_preset_versions::Entity",
         from = "Column::PromptPresetVersionId",
@@ -81,6 +83,12 @@ impl Related<super::asset_versions_shot_versions_link::Entity> for Entity {
 impl Related<super::camera_preset_versions::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::CameraPresetVersions.def()
+    }
+}
+
+impl Related<super::folders::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Folders.def()
     }
 }
 

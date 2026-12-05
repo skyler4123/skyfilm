@@ -28,6 +28,17 @@ impl Model {
         model.ok_or(ModelError::EntityNotFound)
     }
 
+    /// The stored file that contains this output's bytes, when linked.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn file(&self, db: &DatabaseConnection) -> ModelResult<Option<super::files::Model>> {
+        let Some(file_id) = self.file_id else {
+            return Ok(None);
+        };
+        Ok(super::files::Entity::find_by_id(file_id).one(db).await?)
+    }
+
     /// The shot version that produced this output.
     ///
     /// # Errors
