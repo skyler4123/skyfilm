@@ -148,3 +148,47 @@ assets-errors-name-taken = A folder with that name already exists here.
 assets-errors-generic = Check the form and try again.
 
 home-projects-link = Open the Shell-First projects demo
+
+projects-open = Open
+
+project-dashboard-back = Back to projects
+project-dashboard-title = Project dashboard
+project-dashboard-subtitle = Scenes, shots, prompts, and rendered results.
+project-dashboard-loading = Loading project
+project-dashboard-scenes = Scenes
+project-dashboard-new-scene-title = Add a scene
+project-dashboard-new-scene-body = Skyfilm creates the scene's shot and first version automatically.
+project-dashboard-slugline = Slugline
+project-dashboard-slugline-placeholder = INT. MISSION CONTROL - NIGHT
+project-dashboard-summary = Summary
+project-dashboard-summary-placeholder = What happens in this scene?
+project-dashboard-create-scene = Create scene
+project-dashboard-scenes-title = Scenes
+project-dashboard-empty-title = No scenes yet
+project-dashboard-empty-body = Add your first scene to create its shot and first version.
+project-dashboard-scene = Scene
+project-dashboard-shot = Shot
+project-dashboard-no-shot = No shot yet.
+project-dashboard-new-version = New version
+project-dashboard-version = Version
+project-dashboard-prompt = Prompt
+project-dashboard-prompt-placeholder = Describe the shot for the renderer...
+project-dashboard-no-prompt = No prompt yet.
+project-dashboard-renderer = Renderer
+project-dashboard-save = Save version
+project-dashboard-render = Render
+project-dashboard-rendering = Rendering
+project-dashboard-completed-hint = This version is complete. Create a new version to render again.
+project-dashboard-failed = Render failed
+project-dashboard-outputs = Results
+project-dashboard-no-outputs = No rendered files yet.
+project-dashboard-file-unavailable = File unavailable.
+project-dashboard-download = Download
+
+render-status-pending = Pending
+render-status-queued = Queued
+render-status-rendering = Rendering
+render-status-completed = Completed
+render-status-failed = Failed
+
+renderer-mock = Mock

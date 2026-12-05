@@ -4,6 +4,7 @@ mod design;
 mod files;
 mod page;
 mod prepare_data;
+mod project_dashboard;
 mod projects;
 mod session;
 mod shot_versions;

@@ -12,7 +12,7 @@ mod settings;
 pub use adapter::{
     RenderAdapter, RenderAdapterConfig, RenderArtifact, RenderHandle, RenderProgress, RenderRequest,
 };
-pub use service::{enqueue, process};
+pub use service::{enqueue, process, wait_for_terminal};
 pub use settings::{MockSettings, RenderSettings};
 
 /// Build the adapter registered under a shot version's `adapter_key`.

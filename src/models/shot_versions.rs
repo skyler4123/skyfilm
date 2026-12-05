@@ -1,4 +1,5 @@
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 pub use super::_entities::shot_versions::{ActiveModel, Column, Entity, Model};
 
@@ -8,6 +9,13 @@ pub const STATUS_QUEUED: &str = "queued";
 pub const STATUS_RENDERING: &str = "rendering";
 pub const STATUS_COMPLETED: &str = "completed";
 pub const STATUS_FAILED: &str = "failed";
+
+/// The form body for saving a version's prompt and renderer.
+#[derive(Debug, Deserialize)]
+pub struct ShotVersionParams {
+    pub director_prompt: Option<String>,
+    pub adapter_key: String,
+}
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
@@ -81,6 +89,50 @@ impl Model {
             .one(db)
             .await?;
         model.ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Save the director prompt and renderer for a version that has not
+    /// rendered yet.
+    ///
+    /// A version is locked while it is queued or rendering, and a completed
+    /// version is final. Create a new version to render again after success.
+    ///
+    /// # Errors
+    /// Returns a validation error for an unsupported renderer, an oversized
+    /// prompt, or a version that can no longer be edited; or a database error.
+    pub async fn update_prompt_config(
+        self,
+        db: &DatabaseConnection,
+        params: &ShotVersionParams,
+    ) -> ModelResult<Self> {
+        match self.status.as_str() {
+            STATUS_QUEUED | STATUS_RENDERING => {
+                return Err(crate::models::field_error("render", "in_progress"));
+            }
+            STATUS_COMPLETED => {
+                return Err(crate::models::field_error("render", "completed"));
+            }
+            _ => {}
+        }
+
+        let adapter_key = params.adapter_key.trim();
+        if !crate::render::supported_keys().contains(&adapter_key) {
+            return Err(crate::models::field_error("adapter_key", "unsupported"));
+        }
+
+        let prompt = params
+            .director_prompt
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        if prompt.is_some_and(|value| value.chars().count() > 8_000) {
+            return Err(crate::models::field_error("director_prompt", "too_long"));
+        }
+
+        let mut active = self.into_active_model();
+        active.director_prompt = ActiveValue::Set(prompt.map(str::to_string));
+        active.adapter_key = ActiveValue::Set(Some(adapter_key.to_string()));
+        Ok(active.update(db).await?)
     }
 
     /// The folder that owns this version's rendered assets.

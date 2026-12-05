@@ -6,5 +6,6 @@ pub mod extractors;
 pub mod files;
 pub mod page;
 pub mod projects;
+pub mod scenes;
 pub mod session;
 pub mod shot_versions;

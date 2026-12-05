@@ -416,6 +416,12 @@ The types are editor and review aids. The browser never imports `.ts` files.
 3. **One route, two representations.** No duplicate `/api` controller.
 4. **The JSON URL and member URL templates come from data attributes.** Never
    build them with `pathname()`.
+
+   A detail page is the one exception for the record key itself: the shell
+   cannot embed a record UID, so it carries a template such as
+   `/projects/{uid}.json` and the page controller fills `{uid}` from the final
+   path segment. The URL shape still comes from the server; only the path
+   parameter is read from the browser.
 5. **Escape at every interpolation site.** Client templates do not auto-escape.
 6. **Build loading, empty, and error states, and keep the 401/sign-in branch.**
    The skeleton is in Tera; the error panel has a retry. Local mode does not
@@ -490,7 +496,8 @@ Routes:
 - `/` — redirects to `/projects`
 - `/projects` — Shell-First project card grid with status tabs, search, and sort
 - `/projects.json` — local-user list with counts and `status`/`q`/`sort` filters
-- `/projects/{uid}.json` — local-user show/update/delete
+- `/projects/{uid}` — Shell-First project dashboard shell (scenes, shots, versions, renders)
+- `/projects/{uid}.json` — local-user dashboard data plus show/update/delete
 - `/assets` — Shell-First project chooser for the Assets sidebar item
 - `/assets.json` — local-user project list used by the chooser
 - `/projects/{uid}/assets` — project root folder browser (HTML and JSON)

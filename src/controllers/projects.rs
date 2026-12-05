@@ -1,4 +1,5 @@
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::controllers::errors::model_error_response;
 use crate::controllers::extractors::LocalUser;
@@ -50,18 +51,61 @@ async fn index(
     )
 }
 
+/// Query parameters used only by the project dashboard shell.
+#[derive(Debug, Default, Deserialize)]
+struct ProjectPageQuery {
+    /// Present when a form action redirected back after a validation error.
+    error: Option<String>,
+}
+
+/// The Shell-First project dashboard.
+///
+/// The HTML branch loads no records. The Stimulus page controller fetches the
+/// same route as JSON and composes the scene/shot/version content. Form actions
+/// are plain browser posts that redirect here, so the page always comes back
+/// through this shell and its JSON contract.
 #[debug_handler]
 async fn show(
+    Format(respond_to): Format,
     LocalUser(user): LocalUser,
     Path(uid): Path<Uuid>,
+    Query(page_query): Query<ProjectPageQuery>,
+    ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    match projects::Model::find_for_user(&ctx.db, uid, &user).await {
-        Ok(project) => format::json(ProjectEnvelope {
-            project: ProjectSummary::from(&project),
-        }),
-        Err(error) => model_error_response(error),
+    if matches!(&respond_to, RespondTo::Json) {
+        let project = match projects::Model::find_for_user(&ctx.db, uid, &user).await {
+            Ok(project) => project,
+            Err(error) => return model_error_response(error),
+        };
+        let dashboard = match project.dashboard(&ctx.db).await {
+            Ok(dashboard) => dashboard,
+            Err(error) => return Err(error.into()),
+        };
+        let renderer_keys = crate::render::supported_keys()
+            .iter()
+            .map(|key| (*key).to_string())
+            .collect();
+
+        return format::json(ProjectEnvelope::from_dashboard(&dashboard, renderer_keys));
     }
+
+    format::render().view(
+        &v,
+        "projects/show.html",
+        data!({
+            "locale": "en-US",
+            "active_nav": "projects",
+            "json_url_template": "/projects/{uid}.json",
+            "scene_url_template": "/projects/{uid}/scenes",
+            "version_create_url_template": "/projects/{uid}/shots/{shot_uid}/versions",
+            "version_url_template": "/projects/{uid}/shots/{shot_uid}/versions/{version_uid}",
+            "version_render_url_template": "/projects/{uid}/shots/{shot_uid}/versions/{version_uid}/render",
+            "assets_url_template": "/projects/{uid}/assets",
+            "login_url": "/login?return_to=/projects",
+            "show_error": page_query.error.is_some(),
+        }),
+    )
 }
 
 #[debug_handler]

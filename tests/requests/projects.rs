@@ -49,6 +49,9 @@ async fn shell_contains_no_records() {
         assert!(text.contains(r#"data-projects--index-json-url-value="/projects.json""#));
         assert!(text
             .contains(r#"data-projects--index-member-url-template-value="/projects/{uid}.json""#));
+        assert!(
+            text.contains(r#"data-projects--index-project-url-template-value="/projects/{uid}""#)
+        );
         assert!(text.contains(
             r#"data-projects--index-assets-url-template-value="/projects/{uid}/assets""#
         ));
@@ -79,6 +82,7 @@ async fn shell_contains_no_records() {
             "No matching projects"
         );
         assert_eq!(dictionary["projects-toast-created"], "Project created.");
+        assert_eq!(dictionary["projects-open"], "Open");
     })
     .await;
 }
