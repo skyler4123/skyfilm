@@ -29,6 +29,8 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_many = "super::assets_shots_link::Entity")]
     AssetsShotsLink,
+    #[sea_orm(has_one = "super::folders::Entity")]
+    Folders,
     #[sea_orm(
         belongs_to = "super::projects::Entity",
         from = "Column::ProjectId",
@@ -54,6 +56,12 @@ pub enum Relation {
 impl Related<super::assets_shots_link::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::AssetsShotsLink.def()
+    }
+}
+
+impl Related<super::folders::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Folders.def()
     }
 }
 

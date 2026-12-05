@@ -93,6 +93,13 @@ Deleting a project removes its stored blobs. Keep `files`/`folders` separate
 from the existing `assets`/`asset_versions` tables. Read
 `docs/MEDIA_FILES.md` before changing the schema, routes, or storage config.
 
+Rendered media lives in the shot version's folder:
+`Files/Shots/{shot.code}/v{version_number}/`. The shot version owns that folder
+(`folders.shot_version_id`), and `shot_version_outputs.file_id` links each
+output to its stored `File`. Rendering goes through the adapter layer in
+`src/render/`; read `docs/RENDER_ADAPTERS.md` before adding a renderer or
+changing the render worker.
+
 ## Styling
 
 Colors are defined once in `assets/tailwind/input.css` and exposed as semantic

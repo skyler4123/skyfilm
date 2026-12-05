@@ -40,6 +40,81 @@ async fn every_project_gets_a_root_folder() {
         project.id
     );
     assert!(folder.files(db).await.expect("folder files").is_empty());
+
+    let shots = folders::Model::find_shots_for_project(db, project.id)
+        .await
+        .expect("every project should have a Shots folder");
+    assert_eq!(shots.parent_id, Some(folder.id));
+    assert_eq!(
+        folder
+            .children(db)
+            .await
+            .expect("root children")
+            .iter()
+            .map(|child| child.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Shots"]
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn shots_and_versions_get_nested_folders() {
+    let boot = boot_test::<App>().await.expect("test app");
+    let db = &boot.app_context.db;
+
+    let project = project().create(db).await.expect("project");
+    let shot = shot()
+        .for_project(&project)
+        .code("SH-010")
+        .create(db)
+        .await
+        .expect("shot");
+    let version = shot_version()
+        .for_shot(&shot)
+        .version_number(3)
+        .create(db)
+        .await
+        .expect("shot version");
+
+    let root = project
+        .folder(db)
+        .await
+        .expect("folder query")
+        .expect("root folder");
+    let shots = folders::Model::find_shots_for_project(db, project.id)
+        .await
+        .expect("Shots folder");
+    assert_eq!(shots.parent_id, Some(root.id));
+
+    let shot_folder = shot.folder(db).await.expect("shot folder");
+    assert_eq!(shot_folder.name, "SH-010");
+    assert_eq!(shot_folder.parent_id, Some(shots.id));
+    assert_eq!(shot_folder.shot_id, Some(shot.id));
+    assert_eq!(shot_folder.shot_version_id, None);
+
+    let version_folder = version.folder(db).await.expect("version folder");
+    assert_eq!(version_folder.name, "v3");
+    assert_eq!(version_folder.parent_id, Some(shot_folder.id));
+    assert_eq!(version_folder.shot_id, None);
+    assert_eq!(version_folder.shot_version_id, Some(version.id));
+    assert_eq!(
+        version_folder
+            .breadcrumb(db)
+            .await
+            .expect("breadcrumb")
+            .iter()
+            .map(|folder| folder.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Files", "Shots", "SH-010", "v3"]
+    );
+    assert_eq!(
+        folders::Model::find_for_shot_version(db, version.id)
+            .await
+            .expect("find version folder")
+            .id,
+        version_folder.id
+    );
 }
 
 #[tokio::test]
@@ -75,16 +150,9 @@ async fn child_folders_form_a_breadcrumb_and_do_not_replace_the_root() {
         .await
         .expect("folder query")
         .expect("project folder");
-    let shots = folders::Model::create_child(
-        db,
-        &project,
-        &root,
-        &folders::FolderParams {
-            name: "Shots".to_string(),
-        },
-    )
-    .await
-    .expect("child folder");
+    let shots = folders::Model::find_shots_for_project(db, project.id)
+        .await
+        .expect("the project's Shots folder");
     let day = folders::Model::create_child(
         db,
         &project,

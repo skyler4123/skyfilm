@@ -85,22 +85,31 @@ impl Model {
 
     /// A page of files in one folder, newest first.
     ///
+    /// Pass `kind` as `image`, `audio`, or `video` to filter the folder's
+    /// mixed media by type.
+    ///
     /// # Errors
-    /// Returns a database error when the query fails.
+    /// Returns a validation error for an unknown kind, or a database error.
     pub async fn list_for_folder(
         db: &DatabaseConnection,
         folder_id: i64,
+        kind: Option<&str>,
         pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<Self>> {
-        query::paginate(
-            db,
-            Entity::find()
-                .filter(Column::FolderId.eq(folder_id))
-                .order_by_desc(Column::CreatedAt),
-            None,
-            pagination,
-        )
-        .await
+    ) -> ModelResult<query::PageResponse<Self>> {
+        let mut query = Entity::find()
+            .filter(Column::FolderId.eq(folder_id))
+            .order_by_desc(Column::CreatedAt);
+
+        if let Some(kind) = kind {
+            if !matches!(kind, "image" | "audio" | "video") {
+                return Err(crate::models::field_error("kind", "invalid"));
+            }
+            query = query.filter(Column::Kind.eq(kind));
+        }
+
+        query::paginate(db, query, None, pagination)
+            .await
+            .map_err(|error| ModelError::msg(&error.to_string()))
     }
 
     /// Every file in a project, including files in nested folders.

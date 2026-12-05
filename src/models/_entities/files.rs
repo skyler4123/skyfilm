@@ -34,10 +34,18 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     Folders,
+    #[sea_orm(has_many = "super::shot_version_outputs::Entity")]
+    ShotVersionOutputs,
 }
 
 impl Related<super::folders::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Folders.def()
+    }
+}
+
+impl Related<super::shot_version_outputs::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ShotVersionOutputs.def()
     }
 }

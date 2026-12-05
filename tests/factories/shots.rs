@@ -210,7 +210,7 @@ impl Factory for ShotVersionFactory {
             camera_preset_version_id: ActiveValue::Set(self.camera_preset_version_id),
             prompt_preset_version_id: ActiveValue::Set(self.prompt_preset_version_id),
             version_number: ActiveValue::Set(self.version_number.unwrap_or(1)),
-            adapter_key: ActiveValue::Set(self.adapter_key.or_else(|| Some("comfyui".to_string()))),
+            adapter_key: ActiveValue::Set(self.adapter_key.or_else(|| Some("mock".to_string()))),
             workflow_profile_key: ActiveValue::Set(
                 self.workflow_profile_key
                     .or_else(|| Some("default".to_string())),

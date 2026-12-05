@@ -1,4 +1,5 @@
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::controllers::errors::model_error_response;
 use crate::controllers::extractors::LocalUser;
@@ -46,13 +47,22 @@ async fn index(
     )
 }
 
+/// Query parameters for a folder's JSON listing.
+#[derive(Debug, Default, Deserialize)]
+struct FolderContentsQuery {
+    #[serde(flatten)]
+    pagination: query::PaginationQuery,
+    /// `image`, `audio`, or `video`.
+    kind: Option<String>,
+}
+
 /// A project's root folder, as HTML or JSON.
 #[debug_handler]
 async fn project_folder(
     Format(respond_to): Format,
     LocalUser(user): LocalUser,
     Path(project_uid): Path<Uuid>,
-    Query(pagination): Query<query::PaginationQuery>,
+    Query(contents_query): Query<FolderContentsQuery>,
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
@@ -66,7 +76,14 @@ async fn project_folder(
     };
 
     if matches!(&respond_to, RespondTo::Json) {
-        return folder_json(&ctx, &project, &folder, &pagination).await;
+        return folder_json(
+            &ctx,
+            &project,
+            &folder,
+            contents_query.kind.as_deref(),
+            &contents_query.pagination,
+        )
+        .await;
     }
 
     render_folder_shell(
@@ -82,7 +99,7 @@ async fn folder(
     Format(respond_to): Format,
     LocalUser(user): LocalUser,
     Path((project_uid, folder_uid)): Path<(Uuid, Uuid)>,
-    Query(pagination): Query<query::PaginationQuery>,
+    Query(contents_query): Query<FolderContentsQuery>,
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
@@ -96,7 +113,14 @@ async fn folder(
     };
 
     if matches!(&respond_to, RespondTo::Json) {
-        return folder_json(&ctx, &project, &folder, &pagination).await;
+        return folder_json(
+            &ctx,
+            &project,
+            &folder,
+            contents_query.kind.as_deref(),
+            &contents_query.pagination,
+        )
+        .await;
     }
 
     render_folder_shell(
@@ -168,9 +192,13 @@ async fn folder_json(
     ctx: &AppContext,
     project: &projects::Model,
     folder: &folders::Model,
+    kind: Option<&str>,
     pagination: &query::PaginationQuery,
 ) -> Result<Response> {
-    let page = files::Model::list_for_folder(&ctx.db, folder.id, pagination).await?;
+    let page = match files::Model::list_for_folder(&ctx.db, folder.id, kind, pagination).await {
+        Ok(page) => page,
+        Err(error) => return model_error_response(error),
+    };
     let children = folder.children(&ctx.db).await?;
     let breadcrumb = folder.breadcrumb(&ctx.db).await?;
 

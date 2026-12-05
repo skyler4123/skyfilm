@@ -64,6 +64,7 @@ async fn upload_records_metadata_and_stores_the_blob() {
     let listed = files::Model::list_for_folder(
         &ctx.db,
         folder.id,
+        None,
         &query::PaginationQuery {
             page: 1,
             page_size: 20,
@@ -90,6 +91,47 @@ async fn upload_records_metadata_and_stores_the_blob() {
             .expect("storage lookup"),
         "deleting a file should remove its blob"
     );
+}
+
+#[tokio::test]
+#[serial]
+async fn folder_listing_filters_by_media_kind() {
+    let boot = boot_test::<App>().await.expect("test app");
+    let ctx = &boot.app_context;
+    let project = project().create(&ctx.db).await.expect("project");
+    let folder = project
+        .folder(&ctx.db)
+        .await
+        .expect("folder query")
+        .expect("project folder");
+
+    for kind in ["image", "audio", "video"] {
+        file()
+            .for_folder(&folder)
+            .kind(kind)
+            .create(&ctx.db)
+            .await
+            .expect("file metadata");
+    }
+
+    let pagination = query::PaginationQuery {
+        page: 1,
+        page_size: 20,
+    };
+    let all = files::Model::list_for_folder(&ctx.db, folder.id, None, &pagination)
+        .await
+        .expect("all files");
+    assert_eq!(all.page.len(), 3);
+
+    let audio = files::Model::list_for_folder(&ctx.db, folder.id, Some("audio"), &pagination)
+        .await
+        .expect("audio files");
+    assert_eq!(audio.page.len(), 1);
+    assert_eq!(audio.page[0].kind, "audio");
+
+    let invalid =
+        files::Model::list_for_folder(&ctx.db, folder.id, Some("text"), &pagination).await;
+    assert!(invalid.is_err(), "unknown media kinds are rejected");
 }
 
 #[tokio::test]

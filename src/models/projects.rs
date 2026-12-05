@@ -193,19 +193,29 @@ impl ActiveModelBehavior for ActiveModel {
         Ok(this)
     }
 
-    /// Create the project's root folder as part of the same insert.
+    /// Create the project's root folder and the system `Shots` folder as part
+    /// of the same insert.
     ///
     /// `SeaORM` runs this inside the transaction used by `create_for_user`, so
-    /// a project can never commit without its folder. The partial unique index
+    /// a project can never commit without its folders. The partial unique index
     /// on root folders backs the same invariant in the database.
     async fn after_save<C>(model: Model, db: &C, insert: bool) -> std::result::Result<Model, DbErr>
     where
         C: ConnectionTrait,
     {
         if insert {
-            super::folders::ActiveModel {
+            let root = super::folders::ActiveModel {
                 project_id: ActiveValue::Set(model.id),
                 name: ActiveValue::Set(super::folders::DEFAULT_NAME.to_string()),
+                ..Default::default()
+            }
+            .insert(db)
+            .await?;
+
+            super::folders::ActiveModel {
+                project_id: ActiveValue::Set(model.id),
+                parent_id: ActiveValue::Set(Some(root.id)),
+                name: ActiveValue::Set(super::folders::SHOTS_NAME.to_string()),
                 ..Default::default()
             }
             .insert(db)

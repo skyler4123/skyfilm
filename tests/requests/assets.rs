@@ -4,7 +4,9 @@ use serial_test::serial;
 use skyfilm::app::App;
 use skyfilm::dtos::files::{FolderContentsResponse, FolderMutationResponse};
 use skyfilm::dtos::projects::{ProjectMutationResponse, ProjectsResponse, ValidationErrors};
-use skyfilm::models::{folders, projects};
+use skyfilm::models::{folders, organizations, projects};
+
+use crate::factories::prelude::*;
 
 async fn create_project(request: &TestServer, name: &str) -> String {
     let res = request
@@ -77,8 +79,16 @@ async fn assets_shells_contain_no_records_and_json_is_scoped() {
         assert_eq!(body.project.name, "Hidden Apollo");
         assert_eq!(body.folder.uid, root.uid.to_string());
         assert_eq!(body.breadcrumb.len(), 1);
-        assert_eq!(body.folders.len(), 1);
-        assert_eq!(body.folders[0].name, "Hidden Shots");
+        assert_eq!(
+            body.folders.len(),
+            2,
+            "the system Shots folder plus the child"
+        );
+        assert!(body.folders.iter().any(|folder| folder.name == "Shots"));
+        assert!(body
+            .folders
+            .iter()
+            .any(|folder| folder.name == "Hidden Shots"));
         assert_eq!(body.files.len(), 0);
 
         let nested_url = format!("/projects/{project_uid}/assets/{}", child.uid);
@@ -108,6 +118,52 @@ async fn assets_shells_contain_no_records_and_json_is_scoped() {
 
 #[tokio::test]
 #[serial]
+async fn folder_json_filters_files_by_kind() {
+    request::<App, _, _>(|request, ctx| async move {
+        let organization = organizations::Model::find_by_slug(&ctx.db, organizations::DEFAULT_SLUG)
+            .await
+            .expect("default organization");
+        let project = project()
+            .for_organization(&organization)
+            .create(&ctx.db)
+            .await
+            .expect("project");
+        let root = project
+            .folder(&ctx.db)
+            .await
+            .expect("folder query")
+            .expect("root folder");
+        for kind in ["image", "audio", "video"] {
+            file()
+                .for_folder(&root)
+                .kind(kind)
+                .create(&ctx.db)
+                .await
+                .expect("file metadata");
+        }
+
+        let url = format!("/projects/{}/assets.json?kind=audio", project.uid);
+        let res = request.get(&url).await;
+        assert_eq!(res.status_code(), 200);
+        let body: FolderContentsResponse = serde_json::from_str(&res.text()).expect("folder JSON");
+        assert_eq!(body.files.len(), 1);
+        assert_eq!(body.files[0].kind, "audio");
+
+        let res = request
+            .get(&format!("/projects/{}/assets.json?kind=text", project.uid))
+            .await;
+        assert_eq!(res.status_code(), 422);
+        let errors: ValidationErrors = serde_json::from_str(&res.text()).expect("error JSON");
+        assert!(errors
+            .errors
+            .iter()
+            .any(|error| error.field == "kind" && error.code == "invalid"));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn can_create_nested_folders_and_reject_invalid_or_cross_project_requests() {
     request::<App, _, _>(|request, ctx| async move {
         let project_uid = create_project(&request, "Folder Apollo").await;
@@ -127,12 +183,12 @@ async fn can_create_nested_folders_and_reject_invalid_or_cross_project_requests(
             ))
             .json(&serde_json::json!({ "name": "Shots" }))
             .await;
-        assert_eq!(res.status_code(), 201);
-        let created: FolderMutationResponse =
-            serde_json::from_str(&res.text()).expect("folder JSON");
-        assert_eq!(created.message, "assets-toast-folder-created");
-        assert_eq!(created.folder.name, "Shots");
-        let shots_uid: uuid::Uuid = created.folder.uid.parse().expect("folder uid");
+        assert_eq!(res.status_code(), 422, "Shots is a reserved system folder");
+
+        let shots = folders::Model::find_shots_for_project(&ctx.db, project.id)
+            .await
+            .expect("the project's system Shots folder");
+        let shots_uid = shots.uid;
 
         let res = request
             .post(&format!(
@@ -143,6 +199,7 @@ async fn can_create_nested_folders_and_reject_invalid_or_cross_project_requests(
         assert_eq!(res.status_code(), 201);
         let created: FolderMutationResponse =
             serde_json::from_str(&res.text()).expect("folder JSON");
+        assert_eq!(created.message, "assets-toast-folder-created");
         assert_eq!(created.folder.name, "Day 1");
 
         let res = request

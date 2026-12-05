@@ -25,7 +25,7 @@ use crate::{
         shots_script_elements_link, storage_usage_snapshots, users,
     },
     tasks,
-    workers::downloader::DownloadWorker,
+    workers::{downloader::DownloadWorker, render::RenderWorker},
 };
 
 pub struct App;
@@ -69,9 +69,11 @@ impl Hooks for App {
             .add_route(controllers::page::routes())
             .add_route(controllers::projects::routes())
             .add_route(controllers::session::routes())
+            .add_route(controllers::shot_versions::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(DownloadWorker::build(ctx)).await?;
+        queue.register(RenderWorker::build(ctx)).await?;
         Ok(())
     }
 

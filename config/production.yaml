@@ -126,6 +126,15 @@ storage:
   kind: Local
   path: <%= get_env(name="STORAGE_PATH", default="storage") %>
 
+settings:
+  render:
+    default_adapter: mock
+    poll_interval_ms: 250
+    timeout_ms: 600000
+    mock:
+      delay_ms: 2000
+      fail: false
+
 # Authentication Configuration
 auth:
   # JWT authentication

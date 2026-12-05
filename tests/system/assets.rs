@@ -41,15 +41,14 @@ async fn assets_page_creates_nested_folders_and_uploads_with_button_and_drag_dro
             .await?;
 
         wait_for_testid(&driver, "assets-folder-page").await;
-        wait_for_testid(&driver, "assets-empty-folder").await;
         let assets_nav = wait_for_testid(&driver, "studio-nav-assets").await;
         assert_eq!(
             assets_nav.attr("aria-current").await?,
             Some("page".to_string())
         );
 
-        create_folder(&driver, "Shots").await?;
-        wait_for_folder_text(&driver, "Shots").await;
+        // Shots is a system folder created with the project. Open it instead of
+        // creating a duplicate, which the API rejects as a reserved name.
         wait_for_folder_text(&driver, "Shots").await.click().await?;
         wait_for_breadcrumb(&driver, "Shots").await;
 

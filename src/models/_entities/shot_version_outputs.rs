@@ -27,10 +27,19 @@ pub struct Model {
     pub mime_type: Option<String>,
     pub sequence_manifest_json: Option<Json>,
     pub metadata_json: Option<Json>,
+    pub file_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(
+        belongs_to = "super::files::Entity",
+        from = "Column::FileId",
+        to = "super::files::Column::Id",
+        on_update = "NoAction",
+        on_delete = "SetNull"
+    )]
+    Files,
     #[sea_orm(has_many = "super::shot_version_outputs_shot_versions_link::Entity")]
     ShotVersionOutputsShotVersionsLink,
     #[sea_orm(
@@ -41,6 +50,12 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     ShotVersions,
+}
+
+impl Related<super::files::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Files.def()
+    }
 }
 
 impl Related<super::shot_version_outputs_shot_versions_link::Entity> for Entity {

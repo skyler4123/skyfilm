@@ -16,6 +16,10 @@ pub struct Model {
     #[sea_orm(unique)]
     pub project_id: i64,
     pub parent_id: Option<i64>,
+    #[sea_orm(unique)]
+    pub shot_id: Option<i64>,
+    #[sea_orm(unique)]
+    pub shot_version_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -38,6 +42,22 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     Projects,
+    #[sea_orm(
+        belongs_to = "super::shot_versions::Entity",
+        from = "Column::ShotVersionId",
+        to = "super::shot_versions::Column::Id",
+        on_update = "NoAction",
+        on_delete = "Cascade"
+    )]
+    ShotVersions,
+    #[sea_orm(
+        belongs_to = "super::shots::Entity",
+        from = "Column::ShotId",
+        to = "super::shots::Column::Id",
+        on_update = "NoAction",
+        on_delete = "Cascade"
+    )]
+    Shots,
 }
 
 impl Related<super::files::Entity> for Entity {
@@ -49,5 +69,17 @@ impl Related<super::files::Entity> for Entity {
 impl Related<super::projects::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Projects.def()
+    }
+}
+
+impl Related<super::shot_versions::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ShotVersions.def()
+    }
+}
+
+impl Related<super::shots::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Shots.def()
     }
 }

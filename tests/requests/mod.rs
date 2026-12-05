@@ -6,3 +6,4 @@ mod page;
 mod prepare_data;
 mod projects;
 mod session;
+mod shot_versions;

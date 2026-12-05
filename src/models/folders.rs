@@ -9,6 +9,9 @@ pub use super::_entities::folders::{ActiveModel, Column, Entity, Model};
 /// The display name of the root folder created for every project.
 pub const DEFAULT_NAME: &str = "Files";
 
+/// The system folder under the project root that groups shot folders.
+pub const SHOTS_NAME: &str = "Shots";
+
 /// The request body for creating a child folder.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
@@ -49,7 +52,10 @@ impl Model {
     ///
     /// # Errors
     /// Returns `ModelError::EntityNotFound` when the project has no root folder.
-    pub async fn find_for_project(db: &DatabaseConnection, project_id: i64) -> ModelResult<Self> {
+    pub async fn find_for_project<C>(db: &C, project_id: i64) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
         Entity::find()
             .filter(Column::ProjectId.eq(project_id))
             .filter(Column::ParentId.is_null())
@@ -208,6 +214,159 @@ impl Model {
         .insert(db)
         .await
         .map_err(Into::into)
+    }
+
+    /// The system `Shots` folder under a project root.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the project has no root folder or the
+    /// shots folder has not been created yet.
+    pub async fn find_shots_for_project<C>(db: &C, project_id: i64) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        let root = Self::find_for_project(db, project_id).await?;
+        Entity::find()
+            .filter(Column::ProjectId.eq(project_id))
+            .filter(Column::ParentId.eq(root.id))
+            .filter(Column::Name.eq(SHOTS_NAME))
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Find or create the system `Shots` folder under a project root.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the project has no root folder, or a
+    /// database error.
+    pub async fn ensure_shots_for_project<C>(db: &C, project_id: i64) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        match Self::find_shots_for_project(db, project_id).await {
+            Ok(folder) => Ok(folder),
+            Err(ModelError::EntityNotFound) => {
+                let root = Self::find_for_project(db, project_id).await?;
+                ActiveModel {
+                    project_id: ActiveValue::Set(project_id),
+                    parent_id: ActiveValue::Set(Some(root.id)),
+                    name: ActiveValue::Set(SHOTS_NAME.to_string()),
+                    ..Default::default()
+                }
+                .insert(db)
+                .await
+                .map_err(Into::into)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// The folder that owns one shot.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the shot has no folder.
+    pub async fn find_for_shot<C>(db: &C, shot_id: i64) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        Entity::find()
+            .filter(Column::ShotId.eq(shot_id))
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Find or create the folder that owns one shot.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the shot's project has no root folder,
+    /// or a database error.
+    pub async fn ensure_for_shot<C>(db: &C, shot: &super::shots::Model) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        match Self::find_for_shot(db, shot.id).await {
+            Ok(folder) => Ok(folder),
+            Err(ModelError::EntityNotFound) => {
+                let shots = Self::ensure_shots_for_project(db, shot.project_id).await?;
+                ActiveModel {
+                    project_id: ActiveValue::Set(shot.project_id),
+                    parent_id: ActiveValue::Set(Some(shots.id)),
+                    name: ActiveValue::Set(folder_name(&shot.code)),
+                    shot_id: ActiveValue::Set(Some(shot.id)),
+                    ..Default::default()
+                }
+                .insert(db)
+                .await
+                .map_err(Into::into)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// The folder that owns one shot version.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the version has no folder.
+    pub async fn find_for_shot_version<C>(db: &C, shot_version_id: i64) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        Entity::find()
+            .filter(Column::ShotVersionId.eq(shot_version_id))
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Find or create the folder that owns one shot version.
+    ///
+    /// The folder sits below the shot folder and is named `v{number}`. It is
+    /// created with the version by the model hook; this helper also repairs a
+    /// missing folder before render outputs are written.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the version's shot is missing, or a
+    /// database error.
+    pub async fn ensure_for_shot_version<C>(
+        db: &C,
+        version: &super::shot_versions::Model,
+    ) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        match Self::find_for_shot_version(db, version.id).await {
+            Ok(folder) => Ok(folder),
+            Err(ModelError::EntityNotFound) => {
+                let shot = super::shots::Entity::find_by_id(version.shot_id)
+                    .one(db)
+                    .await?
+                    .ok_or(ModelError::EntityNotFound)?;
+                let shot_folder = Self::ensure_for_shot(db, &shot).await?;
+                ActiveModel {
+                    project_id: ActiveValue::Set(shot.project_id),
+                    parent_id: ActiveValue::Set(Some(shot_folder.id)),
+                    name: ActiveValue::Set(folder_name(&format!("v{}", version.version_number))),
+                    shot_version_id: ActiveValue::Set(Some(version.id)),
+                    ..Default::default()
+                }
+                .insert(db)
+                .await
+                .map_err(Into::into)
+            }
+            Err(error) => Err(error),
+        }
+    }
+}
+
+/// Trim a generated folder name to the same limit as a user-created folder.
+fn folder_name(raw: &str) -> String {
+    let name: String = raw.trim().chars().take(120).collect();
+    if name.is_empty() {
+        "Untitled".to_string()
+    } else {
+        name
     }
 }
 
