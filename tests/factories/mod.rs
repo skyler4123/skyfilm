@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 pub mod assets;
 pub mod files;
+pub mod integrations;
 pub mod links;
 pub mod organizations;
 pub mod platform;
@@ -98,6 +99,7 @@ pub fn fake_json() -> serde_json::Value {
 pub mod prelude {
     pub use super::assets::*;
     pub use super::files::*;
+    pub use super::integrations::*;
     pub use super::links::*;
     pub use super::organizations::*;
     pub use super::platform::*;

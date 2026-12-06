@@ -18,7 +18,7 @@ use crate::{
     controllers, initializers,
     models::_entities::{
         action_usage_events, asset_versions, asset_versions_shot_versions_link, assets,
-        assets_shots_link, camera_preset_versions, camera_presets, files, folders,
+        assets_shots_link, camera_preset_versions, camera_presets, files, folders, integrations,
         organization_memberships, organizations, production_events, projects,
         prompt_preset_versions, prompt_presets, render_adapter_configs, scenes, script_elements,
         shot_version_outputs, shot_version_outputs_shot_versions_link, shot_versions, shots,
@@ -66,8 +66,10 @@ impl Hooks for App {
             .add_route(controllers::auth::routes())
             .add_route(controllers::design::routes())
             .add_route(controllers::files::routes())
+            .add_route(controllers::integrations::routes())
             .add_route(controllers::page::routes())
             .add_route(controllers::projects::routes())
+            .add_route(controllers::scenes::routes())
             .add_route(controllers::session::routes())
             .add_route(controllers::shot_versions::routes())
     }
@@ -87,6 +89,7 @@ impl Hooks for App {
         truncate_table(&ctx.db, action_usage_events::Entity).await?;
         truncate_table(&ctx.db, storage_usage_snapshots::Entity).await?;
         truncate_table(&ctx.db, production_events::Entity).await?;
+        truncate_table(&ctx.db, integrations::Entity).await?;
         truncate_table(&ctx.db, render_adapter_configs::Entity).await?;
         truncate_table(&ctx.db, shot_version_outputs_shot_versions_link::Entity).await?;
         truncate_table(&ctx.db, asset_versions_shot_versions_link::Entity).await?;

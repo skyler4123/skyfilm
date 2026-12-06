@@ -51,6 +51,7 @@ pub mod camera_preset_versions;
 pub mod camera_presets;
 pub mod files;
 pub mod folders;
+pub mod integrations;
 pub mod organization_memberships;
 pub mod organizations;
 pub mod production_events;

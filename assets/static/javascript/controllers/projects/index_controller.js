@@ -60,6 +60,7 @@ export default class extends BasePageController {
   static values = {
     ...BasePageController.values,
     memberUrlTemplate: String,
+    projectUrlTemplate: String,
     assetsUrlTemplate: String,
     loginUrl: String,
   }
@@ -202,7 +203,18 @@ export default class extends BasePageController {
 
           <div class="flex items-center justify-between gap-2 border-t border-line pt-3">
             <span class="text-xs text-muted-foreground" title="${escapeHtml(updatedTitle)}">${escapeHtml(t("projects-updated"))} ${escapeHtml(updated)}</span>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center justify-end gap-3">
+              <a
+                href="${escapeHtml(this.projectUrl(project.uid))}"
+                class="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                aria-label="${escapeHtml(t("projects-open"))} ${name}"
+                data-testid="project-open"
+              >
+                <span>${escapeHtml(t("projects-open"))}</span>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+              </a>
               <a
                 href="${escapeHtml(this.assetsUrl(project.uid))}"
                 class="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -541,6 +553,10 @@ export default class extends BasePageController {
 
   memberUrl(uid) {
     return this.memberUrlTemplateValue.replace("{uid}", encodeURIComponent(uid))
+  }
+
+  projectUrl(uid) {
+    return this.projectUrlTemplateValue.replace("{uid}", encodeURIComponent(uid))
   }
 
   assetsUrl(uid) {

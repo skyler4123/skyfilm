@@ -163,6 +163,8 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 | `assets/views/design/kitchen_sink.html` | canonical snippet catalog at `/design` |
 | `assets/views/projects/index.html` | Shell-First projects demo at `/projects` |
 | `assets/views/assets/` | Shell-First project chooser and folder browser at `/assets` |
+| `assets/views/integrations/` | Shell-First integration connection settings at `/integrations` |
+| `docs/INTEGRATIONS.md` | provider contract, credentials, health checks, and tests |
 | `tests/styling.rs` | design-token guard |
 
 ### Tailwind source
@@ -275,6 +277,50 @@ resolved user. In the current local stage that user comes from Init, so open
 `/login` with `user1@example.com` / `12341234` for exercising the future auth
 path. Read [`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file layout,
 i18n dictionary, and definition of done.
+
+### Project dashboard
+
+`GET /projects/{uid}` is the Shell-First artist dashboard. Its HTML response is
+only the shell, skeleton, URL templates, and client i18n dictionary.
+`GET /projects/{uid}.json` is the page data: the project, its scenes, shots,
+versions, prompts, and rendered output files. A Stimulus page controller at
+`assets/static/javascript/controllers/projects/show_controller.js` composes the
+content.
+
+Actions are deliberately plain browser forms. They post, redirect with `303`,
+and reload the whole page, so the shell and JSON contract always rebuild the
+content from server data. There is no client-side mutation or component
+patching.
+
+- `POST /projects/{uid}/scenes` — create a scene, its first shot, and version 1
+- `POST /projects/{uid}/shots/{shot_uid}/versions` — create the next version
+- `POST /projects/{uid}/shots/{shot_uid}/versions/{version_uid}` — save the
+  prompt and renderer
+- `POST /projects/{uid}/shots/{shot_uid}/versions/{version_uid}/render` —
+  enqueue a render; the browser form waits briefly for the local Mock renderer
+  before redirecting
+
+The renderer select currently offers `Mock` only. Rendered files are shown
+inline as video, image, and audio, with a download link.
+
+### Integrations
+
+`GET /integrations` is the Shell-First connection settings page. It configures
+account-level services rather than per-project render tuning.
+
+- `GET /integrations` — Tera shell, provider card skeleton, no records or secrets
+- `GET /integrations.json` — provider metadata plus masked connection health
+- `PUT /integrations/{provider_key}` — save or update a connection
+- `POST /integrations/{provider_key}/test` — test the saved key and persist health
+- `DELETE /integrations/{provider_key}` — remove the connection
+
+ComfyUI Cloud is the first provider. Its health check calls
+`GET https://cloud.comfy.org/api/user` with `X-API-Key`. API keys are stored in
+the local SQLite database and never returned by JSON or HTML; the page only
+shows the last four characters. CI uses a local mocked HTTP server, and
+`tests/requests/integrations.rs` also contains an ignored live check for the
+developer `COMFYUI` key. Read
+[`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) before adding a provider.
 
 ### Media files and project folders
 

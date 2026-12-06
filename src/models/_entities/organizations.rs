@@ -24,6 +24,8 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_many = "super::action_usage_events::Entity")]
     ActionUsageEvents,
+    #[sea_orm(has_many = "super::integrations::Entity")]
+    Integrations,
     #[sea_orm(has_many = "super::organization_memberships::Entity")]
     OrganizationMemberships,
     #[sea_orm(has_many = "super::production_events::Entity")]
@@ -39,6 +41,12 @@ pub enum Relation {
 impl Related<super::action_usage_events::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ActionUsageEvents.def()
+    }
+}
+
+impl Related<super::integrations::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Integrations.def()
     }
 }
 

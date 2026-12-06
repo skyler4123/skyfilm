@@ -123,6 +123,71 @@ impl Model {
             .await?)
     }
 
+    /// Create the next version of this shot.
+    ///
+    /// The newest version's prompt and renderer configuration are copied so
+    /// the artist can iterate from the last attempt. The new version starts
+    /// as `pending`.
+    ///
+    /// # Errors
+    /// Returns a database error when the transaction fails.
+    pub async fn create_next_version(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<super::shot_versions::Model> {
+        let txn = db.begin().await?;
+
+        let latest = super::shot_versions::Entity::find()
+            .filter(super::shot_versions::Column::ShotId.eq(self.id))
+            .order_by_desc(super::shot_versions::Column::VersionNumber)
+            .one(&txn)
+            .await?;
+
+        let version_number = latest
+            .as_ref()
+            .map_or(1, |version| version.version_number + 1);
+        let (
+            adapter_key,
+            workflow_profile_key,
+            director_prompt,
+            compiled_prompt,
+            negative_prompt,
+            script_snapshot,
+            render_params_json,
+        ) = match latest {
+            Some(version) => (
+                version.adapter_key.or_else(|| Some("mock".to_string())),
+                version.workflow_profile_key,
+                version.director_prompt,
+                version.compiled_prompt,
+                version.negative_prompt,
+                version.script_snapshot,
+                version.render_params_json,
+            ),
+            None => (Some("mock".to_string()), None, None, None, None, None, None),
+        };
+
+        let version = super::shot_versions::ActiveModel {
+            shot_id: ActiveValue::Set(self.id),
+            version_number: ActiveValue::Set(version_number),
+            adapter_key: ActiveValue::Set(adapter_key),
+            workflow_profile_key: ActiveValue::Set(workflow_profile_key),
+            director_prompt: ActiveValue::Set(director_prompt),
+            compiled_prompt: ActiveValue::Set(compiled_prompt),
+            negative_prompt: ActiveValue::Set(negative_prompt),
+            script_snapshot: ActiveValue::Set(script_snapshot),
+            render_params_json: ActiveValue::Set(render_params_json),
+            status: ActiveValue::Set(super::shot_versions::STATUS_PENDING.to_string()),
+            progress: ActiveValue::Set(0),
+            ..Default::default()
+        }
+        .insert(&txn)
+        .await?;
+
+        txn.commit().await?;
+        Ok(version)
+    }
+
     /// The version currently active for this shot, if any.
     ///
     /// # Errors

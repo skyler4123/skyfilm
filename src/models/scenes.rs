@@ -1,6 +1,14 @@
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 pub use super::_entities::scenes::{ActiveModel, Column, Entity, Model};
+
+/// The form body for creating a scene on the project dashboard.
+#[derive(Debug, Deserialize)]
+pub struct SceneParams {
+    pub slugline: String,
+    pub summary: Option<String>,
+}
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
@@ -70,12 +78,96 @@ impl Model {
             .await?)
     }
 
-    /// Shots planned for this scene.
+    /// Shots planned for this scene, in call order.
     ///
     /// # Errors
     /// Returns a database error when the query fails.
     pub async fn shots(&self, db: &DatabaseConnection) -> ModelResult<Vec<super::shots::Model>> {
-        Ok(self.find_related(super::shots::Entity).all(db).await?)
+        Ok(self
+            .find_related(super::shots::Entity)
+            .order_by_asc(super::shots::Column::CallOrder)
+            .order_by_asc(super::shots::Column::Code)
+            .all(db)
+            .await?)
+    }
+
+    /// Create a scene together with its first shot and first shot version.
+    ///
+    /// Skyfilm's current artist dashboard has one shot per scene. The scene
+    /// number is allocated inside the transaction, and the shot folder and
+    /// version folder are created by the existing model hooks on the same
+    /// transaction connection.
+    ///
+    /// # Errors
+    /// Returns a validation error for an empty or oversized slugline/summary,
+    /// or a database error when the transaction fails.
+    pub async fn create_with_shot_and_version(
+        db: &DatabaseConnection,
+        project: &super::projects::Model,
+        params: &SceneParams,
+    ) -> ModelResult<(Self, super::shots::Model, super::shot_versions::Model)> {
+        let slugline = params.slugline.trim();
+        if slugline.is_empty() {
+            return Err(crate::models::field_error("slugline", "required"));
+        }
+        if slugline.chars().count() > 200 {
+            return Err(crate::models::field_error("slugline", "too_long"));
+        }
+
+        let summary = params
+            .summary
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        if summary.is_some_and(|value| value.chars().count() > 2_000) {
+            return Err(crate::models::field_error("summary", "too_long"));
+        }
+
+        let txn = db.begin().await?;
+
+        let latest = Entity::find()
+            .filter(Column::ProjectId.eq(project.id))
+            .order_by_desc(Column::SceneNumber)
+            .one(&txn)
+            .await?;
+        let scene_number = latest.map_or(1, |scene| scene.scene_number + 1);
+
+        let scene = ActiveModel {
+            project_id: ActiveValue::Set(project.id),
+            scene_number: ActiveValue::Set(scene_number),
+            slugline: ActiveValue::Set(slugline.to_string()),
+            summary: ActiveValue::Set(summary.map(str::to_string)),
+            position: ActiveValue::Set(scene_number),
+            status: ActiveValue::Set("draft".to_string()),
+            ..Default::default()
+        }
+        .insert(&txn)
+        .await?;
+
+        let shot = super::shots::ActiveModel {
+            project_id: ActiveValue::Set(project.id),
+            scene_id: ActiveValue::Set(Some(scene.id)),
+            code: ActiveValue::Set(format!("SH-{scene_number:03}")),
+            title: ActiveValue::Set(slugline.to_string()),
+            call_order: ActiveValue::Set(scene_number),
+            status: ActiveValue::Set("draft".to_string()),
+            ..Default::default()
+        }
+        .insert(&txn)
+        .await?;
+
+        let version = super::shot_versions::ActiveModel {
+            shot_id: ActiveValue::Set(shot.id),
+            version_number: ActiveValue::Set(1),
+            adapter_key: ActiveValue::Set(Some("mock".to_string())),
+            status: ActiveValue::Set(super::shot_versions::STATUS_PENDING.to_string()),
+            ..Default::default()
+        }
+        .insert(&txn)
+        .await?;
+
+        txn.commit().await?;
+        Ok((scene, shot, version))
     }
 }
 

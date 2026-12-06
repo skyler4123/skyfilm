@@ -88,6 +88,40 @@ pub async fn enqueue(
         .ok_or(ModelError::EntityNotFound)
 }
 
+/// Wait for a queued render to reach a terminal state, or until `max_wait`
+/// elapses.
+///
+/// The dashboard's plain HTML form uses this so a quick Mock render is already
+/// complete when the browser reloads. A slower future adapter simply times out
+/// here; the page still shows the in-progress version after reload.
+///
+/// # Errors
+/// Returns a database error when the version cannot be loaded.
+pub async fn wait_for_terminal(
+    ctx: &AppContext,
+    shot_version_id: i64,
+    max_wait: Duration,
+) -> Result<shot_versions::Model> {
+    let deadline = tokio::time::Instant::now() + max_wait;
+
+    loop {
+        let version = shot_versions::Entity::find_by_id(shot_version_id)
+            .one(&ctx.db)
+            .await?
+            .ok_or_else(|| Error::Model(ModelError::EntityNotFound))?;
+
+        if matches!(
+            version.status.as_str(),
+            shot_versions::STATUS_COMPLETED | shot_versions::STATUS_FAILED
+        ) || tokio::time::Instant::now() >= deadline
+        {
+            return Ok(version);
+        }
+
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
 /// Run one render job from submit through stored outputs.
 ///
 /// Adapter and storage failures are recorded on the version and return `Ok` so

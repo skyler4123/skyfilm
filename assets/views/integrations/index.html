@@ -1,0 +1,151 @@
+{% extends "layouts/app.html" %}
+
+{% block page %}
+<div
+  class="mx-auto flex max-w-5xl flex-col gap-6"
+  data-controller="integrations--index"
+  data-integrations--index-json-url-value="{{ json_url }}"
+  data-integrations--index-save-url-template-value="{{ save_url_template }}"
+  data-integrations--index-test-url-template-value="{{ test_url_template }}"
+  data-integrations--index-login-url-value="{{ login_url }}"
+  data-testid="integrations-page"
+>
+  <header class="flex flex-col gap-2">
+    <h1 class="text-3xl font-bold text-foreground">{{ t(key="integrations-title", lang=locale) }}</h1>
+    <p class="max-w-2xl text-sm text-muted-foreground">{{ t(key="integrations-subtitle", lang=locale) }}</p>
+  </header>
+
+  <div class="flex items-start gap-3 rounded-xl border border-line bg-muted/40 p-4">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+    </svg>
+    <p class="text-sm text-muted-foreground">{{ t(key="integrations-local-note", lang=locale) }}</p>
+  </div>
+
+  <div
+    id="integrations-content"
+    class="flex flex-col gap-4"
+    data-integrations--index-target="content"
+    aria-busy="true"
+    data-testid="integrations-content"
+  >
+    <span class="sr-only">{{ t(key="integrations-loading", lang=locale) }}</span>
+    <div class="rounded-xl border border-line bg-card p-6 shadow-sm">
+      <div class="flex items-start justify-between gap-4">
+        <div class="space-y-2">
+          <div class="h-5 w-40 animate-pulse rounded bg-muted"></div>
+          <div class="h-3 w-72 animate-pulse rounded bg-muted"></div>
+        </div>
+        <div class="h-6 w-24 animate-pulse rounded-full bg-muted"></div>
+      </div>
+      <div class="mt-6 space-y-4">
+        <div class="h-10 w-full animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-10 w-full animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-9 w-32 animate-pulse rounded-lg bg-muted"></div>
+      </div>
+    </div>
+  </div>
+
+  <dialog
+    class="w-full max-w-md rounded-xl border border-line bg-card p-0 text-foreground backdrop:bg-overlay"
+    aria-labelledby="integration-remove-title"
+    data-integrations--index-target="deleteDialog"
+    data-testid="integration-remove-dialog"
+  >
+    <div class="border-b border-line p-6">
+      <h2 id="integration-remove-title" class="text-lg font-bold text-foreground">{{ t(key="integrations-remove-title", lang=locale) }}</h2>
+    </div>
+    <div class="space-y-2 p-6">
+      <p class="text-sm text-muted-foreground">{{ t(key="integrations-remove-body", lang=locale) }}</p>
+      <p class="text-sm font-medium text-foreground" data-integrations--index-target="deleteName"></p>
+    </div>
+    <div class="flex justify-end gap-3 border-t border-line p-6">
+      <button
+        type="button"
+        class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        data-action="click->integrations--index#closeDeleteDialog"
+      >
+        {{ t(key="common-cancel", lang=locale) }}
+      </button>
+      <button
+        type="button"
+        class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-danger/20 bg-danger/10 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-50"
+        data-integrations--index-target="deleteButton"
+        data-action="click->integrations--index#removeConnection"
+        data-testid="integration-remove-confirm"
+      >
+        {{ t(key="integrations-remove-confirm", lang=locale) }}
+      </button>
+    </div>
+  </dialog>
+</div>
+
+<script type="application/json" id="client-i18n">
+{
+  "common-error": {{ t(key="common-error", lang=locale) | json_encode() | safe }},
+  "common-retry": {{ t(key="common-retry", lang=locale) | json_encode() | safe }},
+  "integrations-title": {{ t(key="integrations-title", lang=locale) | json_encode() | safe }},
+  "integrations-loading": {{ t(key="integrations-loading", lang=locale) | json_encode() | safe }},
+  "integrations-empty-title": {{ t(key="integrations-empty-title", lang=locale) | json_encode() | safe }},
+  "integrations-empty-body": {{ t(key="integrations-empty-body", lang=locale) | json_encode() | safe }},
+  "integrations-sign-in-title": {{ t(key="integrations-sign-in-title", lang=locale) | json_encode() | safe }},
+  "integrations-sign-in-body": {{ t(key="integrations-sign-in-body", lang=locale) | json_encode() | safe }},
+  "integrations-sign-in-action": {{ t(key="integrations-sign-in-action", lang=locale) | json_encode() | safe }},
+  "integrations-status-configured": {{ t(key="integrations-status-configured", lang=locale) | json_encode() | safe }},
+  "integrations-status-not-configured": {{ t(key="integrations-status-not-configured", lang=locale) | json_encode() | safe }},
+  "integrations-status-untested": {{ t(key="integrations-status-untested", lang=locale) | json_encode() | safe }},
+  "integrations-status-ok": {{ t(key="integrations-status-ok", lang=locale) | json_encode() | safe }},
+  "integrations-status-error": {{ t(key="integrations-status-error", lang=locale) | json_encode() | safe }},
+  "integrations-status-disabled": {{ t(key="integrations-status-disabled", lang=locale) | json_encode() | safe }},
+  "integrations-health-ok": {{ t(key="integrations-health-ok", lang=locale) | json_encode() | safe }},
+  "integrations-health-missing_key": {{ t(key="integrations-health-missing_key", lang=locale) | json_encode() | safe }},
+  "integrations-health-invalid_key": {{ t(key="integrations-health-invalid_key", lang=locale) | json_encode() | safe }},
+  "integrations-health-insufficient_credits": {{ t(key="integrations-health-insufficient_credits", lang=locale) | json_encode() | safe }},
+  "integrations-health-inactive_subscription": {{ t(key="integrations-health-inactive_subscription", lang=locale) | json_encode() | safe }},
+  "integrations-health-forbidden": {{ t(key="integrations-health-forbidden", lang=locale) | json_encode() | safe }},
+  "integrations-health-timeout": {{ t(key="integrations-health-timeout", lang=locale) | json_encode() | safe }},
+  "integrations-health-unreachable": {{ t(key="integrations-health-unreachable", lang=locale) | json_encode() | safe }},
+  "integrations-health-provider_error": {{ t(key="integrations-health-provider_error", lang=locale) | json_encode() | safe }},
+  "integrations-health-http_error": {{ t(key="integrations-health-http_error", lang=locale) | json_encode() | safe }},
+  "integrations-health-error": {{ t(key="integrations-health-error", lang=locale) | json_encode() | safe }},
+  "integrations-field-endpoint": {{ t(key="integrations-field-endpoint", lang=locale) | json_encode() | safe }},
+  "integrations-field-endpoint-help": {{ t(key="integrations-field-endpoint-help", lang=locale) | json_encode() | safe }},
+  "integrations-field-api-key": {{ t(key="integrations-field-api-key", lang=locale) | json_encode() | safe }},
+  "integrations-field-api-key-placeholder": {{ t(key="integrations-field-api-key-placeholder", lang=locale) | json_encode() | safe }},
+  "integrations-field-api-key-help": {{ t(key="integrations-field-api-key-help", lang=locale) | json_encode() | safe }},
+  "integrations-key-saved": {{ t(key="integrations-key-saved", lang=locale) | json_encode() | safe }},
+  "integrations-key-ending-in": {{ t(key="integrations-key-ending-in", lang=locale) | json_encode() | safe }},
+  "integrations-enabled": {{ t(key="integrations-enabled", lang=locale) | json_encode() | safe }},
+  "integrations-save": {{ t(key="integrations-save", lang=locale) | json_encode() | safe }},
+  "integrations-saving": {{ t(key="integrations-saving", lang=locale) | json_encode() | safe }},
+  "integrations-test": {{ t(key="integrations-test", lang=locale) | json_encode() | safe }},
+  "integrations-testing": {{ t(key="integrations-testing", lang=locale) | json_encode() | safe }},
+  "integrations-test-saved-hint": {{ t(key="integrations-test-saved-hint", lang=locale) | json_encode() | safe }},
+  "integrations-remove": {{ t(key="integrations-remove", lang=locale) | json_encode() | safe }},
+  "integrations-remove-title": {{ t(key="integrations-remove-title", lang=locale) | json_encode() | safe }},
+  "integrations-remove-body": {{ t(key="integrations-remove-body", lang=locale) | json_encode() | safe }},
+  "integrations-remove-confirm": {{ t(key="integrations-remove-confirm", lang=locale) | json_encode() | safe }},
+  "integrations-docs": {{ t(key="integrations-docs", lang=locale) | json_encode() | safe }},
+  "integrations-get-key": {{ t(key="integrations-get-key", lang=locale) | json_encode() | safe }},
+  "integrations-never-checked": {{ t(key="integrations-never-checked", lang=locale) | json_encode() | safe }},
+  "integrations-last-checked": {{ t(key="integrations-last-checked", lang=locale) | json_encode() | safe }},
+  "integrations-toast-saved": {{ t(key="integrations-toast-saved", lang=locale) | json_encode() | safe }},
+  "integrations-toast-test-ok": {{ t(key="integrations-toast-test-ok", lang=locale) | json_encode() | safe }},
+  "integrations-toast-test-failed": {{ t(key="integrations-toast-test-failed", lang=locale) | json_encode() | safe }},
+  "integrations-toast-removed": {{ t(key="integrations-toast-removed", lang=locale) | json_encode() | safe }},
+  "integrations-toast-save-error": {{ t(key="integrations-toast-save-error", lang=locale) | json_encode() | safe }},
+  "integrations-toast-test-error": {{ t(key="integrations-toast-test-error", lang=locale) | json_encode() | safe }},
+  "integrations-toast-remove-error": {{ t(key="integrations-toast-remove-error", lang=locale) | json_encode() | safe }},
+  "integrations-errors-api_key-required": {{ t(key="integrations-errors-api_key-required", lang=locale) | json_encode() | safe }},
+  "integrations-errors-api_key-too_long": {{ t(key="integrations-errors-api_key-too_long", lang=locale) | json_encode() | safe }},
+  "integrations-errors-endpoint_url-invalid": {{ t(key="integrations-errors-endpoint_url-invalid", lang=locale) | json_encode() | safe }},
+  "integrations-errors-endpoint_url-required": {{ t(key="integrations-errors-endpoint_url-required", lang=locale) | json_encode() | safe }},
+  "integrations-errors-endpoint_url-too_long": {{ t(key="integrations-errors-endpoint_url-too_long", lang=locale) | json_encode() | safe }},
+  "integrations-errors-base-save_failed": {{ t(key="integrations-errors-base-save_failed", lang=locale) | json_encode() | safe }},
+  "integrations-errors-not_found": {{ t(key="integrations-errors-not_found", lang=locale) | json_encode() | safe }},
+  "integrations-errors-generic": {{ t(key="integrations-errors-generic", lang=locale) | json_encode() | safe }},
+  "integrations-provider-comfyui-name": {{ t(key="integrations-provider-comfyui-name", lang=locale) | json_encode() | safe }},
+  "integrations-provider-comfyui-description": {{ t(key="integrations-provider-comfyui-description", lang=locale) | json_encode() | safe }}
+}
+</script>
+{% endblock %}

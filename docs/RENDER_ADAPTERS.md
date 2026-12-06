@@ -143,8 +143,11 @@ The worker looks for an enabled `render_adapter_configs` row with that
 `endpoint_url` and `config_json` are passed to the adapter. A missing config row
 is valid; the Mock adapter falls back to `settings.render.mock`.
 
-Adapter configs are read, not managed, by this feature. A future admin API or
-settings page can create them.
+Adapter configs are read, not managed, by this feature. They stay separate
+from the organization account connection in `integrations`, which owns the
+provider endpoint and credentials. A future ComfyUI adapter will resolve its
+credentials from the enabled `comfyui` integration and merge them with the
+matching `render_adapter_configs` tuning. See `docs/INTEGRATIONS.md`.
 
 ## Mock adapter
 
@@ -187,6 +190,14 @@ settings:
 folder reference, and outputs with their linked files. The render endpoint
 rejects an unsupported adapter, an in-progress version, and a completed version
 with a 422 field error. Routes use `LocalUser` like every other app route.
+
+The project dashboard posts its Render form to the same route. A browser request
+(`Accept: text/html`) gets a `303` back to `/projects/{uid}` and waits briefly
+for the worker so a quick Mock render is visible after the full page reload. A
+JSON request keeps the `202` response and returns immediately. The dashboard
+page itself is Shell-First: the Stimulus controller only reads
+`GET /projects/{uid}.json`, and all mutations are plain form posts followed by a
+full reload.
 
 The folder itself is visible through the existing Assets routes. A render can
 be started and its progress followed with JSON requests; no frontend work is
