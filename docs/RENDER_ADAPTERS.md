@@ -143,8 +143,11 @@ The worker looks for an enabled `render_adapter_configs` row with that
 `endpoint_url` and `config_json` are passed to the adapter. A missing config row
 is valid; the Mock adapter falls back to `settings.render.mock`.
 
-Adapter configs are read, not managed, by this feature. A future admin API or
-settings page can create them.
+Adapter configs are read, not managed, by this feature. They stay separate
+from the organization account connection in `integrations`, which owns the
+provider endpoint and credentials. A future ComfyUI adapter will resolve its
+credentials from the enabled `comfyui` integration and merge them with the
+matching `render_adapter_configs` tuning. See `docs/INTEGRATIONS.md`.
 
 ## Mock adapter
 

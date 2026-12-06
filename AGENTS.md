@@ -100,6 +100,15 @@ output to its stored `File`. Rendering goes through the adapter layer in
 `src/render/`; read `docs/RENDER_ADAPTERS.md` before adding a renderer or
 changing the render worker.
 
+## Integrations
+
+Account connections to external services live in `integrations`, managed from
+the Shell-First `/integrations` page. They are separate from
+`render_adapter_configs`, which holds per-project renderer tuning. Credentials
+are stored in local SQLite, never returned by JSON or HTML, and never logged.
+Read `docs/INTEGRATIONS.md` before adding a provider or changing the integration
+schema, routes, health checks, or secret handling.
+
 ## Styling
 
 Colors are defined once in `assets/tailwind/input.css` and exposed as semantic

@@ -22,6 +22,7 @@ studio-local-studio = Local Studio
 studio-navigation = Studio navigation
 studio-nav-projects = Projects
 studio-nav-assets = Assets
+studio-nav-integrations = Integrations
 studio-nav-settings = Settings
 studio-nav-soon = Soon
 studio-storage-local = SQLite · Local
@@ -192,3 +193,75 @@ render-status-completed = Completed
 render-status-failed = Failed
 
 renderer-mock = Mock
+
+integrations-title = Integrations
+integrations-subtitle = Connect the render and production services Skyfilm uses.
+integrations-local-note = Keys are stored only in this app's local database and are sent only to their provider.
+integrations-loading = Loading integrations
+integrations-empty-title = No integrations available
+integrations-empty-body = This build has no integration providers registered.
+integrations-sign-in-title = Sign in to manage integrations
+integrations-sign-in-body = Integrations are loaded from a protected JSON endpoint.
+integrations-sign-in-action = Sign in
+
+integrations-status-configured = Configured
+integrations-status-not-configured = Not configured
+integrations-status-untested = Not tested
+integrations-status-ok = Connected
+integrations-status-error = Connection failed
+integrations-status-disabled = Disabled
+
+integrations-health-ok = Connected
+integrations-health-missing_key = Add an API key before testing.
+integrations-health-invalid_key = The API key was rejected.
+integrations-health-insufficient_credits = The account has insufficient credits.
+integrations-health-inactive_subscription = The account subscription is inactive.
+integrations-health-forbidden = This key is not allowed to access the API.
+integrations-health-timeout = The provider did not respond in time.
+integrations-health-unreachable = Could not reach the provider.
+integrations-health-provider_error = The provider returned a server error.
+integrations-health-http_error = The provider returned an unexpected response.
+integrations-health-error = Connection failed.
+
+integrations-field-endpoint = Base URL
+integrations-field-endpoint-help = The provider API base URL. Leave the default unless you use a proxy.
+integrations-field-api-key = API key
+integrations-field-api-key-placeholder = Paste your API key
+integrations-field-api-key-help = Stored locally. The full key is never shown again.
+integrations-key-saved = Key saved
+integrations-key-ending-in = Key ending in
+integrations-enabled = Enabled
+
+integrations-save = Save
+integrations-saving = Saving...
+integrations-test = Test connection
+integrations-testing = Testing...
+integrations-test-saved-hint = Tests the saved configuration. Save changes first.
+integrations-remove = Remove connection
+integrations-remove-title = Remove integration?
+integrations-remove-body = This deletes the stored key and connection settings. Rendered media is not affected.
+integrations-remove-confirm = Remove integration
+integrations-docs = Documentation
+integrations-get-key = Get an API key
+integrations-never-checked = Never checked
+integrations-last-checked = Last checked
+
+integrations-toast-saved = Integration saved.
+integrations-toast-test-ok = Connection successful.
+integrations-toast-test-failed = Connection failed.
+integrations-toast-removed = Integration removed.
+integrations-toast-save-error = Could not save the integration.
+integrations-toast-test-error = Could not test the connection.
+integrations-toast-remove-error = Could not remove the integration.
+
+integrations-errors-api_key-required = API key is required.
+integrations-errors-api_key-too_long = API key is too long.
+integrations-errors-endpoint_url-invalid = Enter a valid http or https URL.
+integrations-errors-endpoint_url-required = Base URL is required.
+integrations-errors-endpoint_url-too_long = Base URL is too long.
+integrations-errors-base-save_failed = Could not save the integration.
+integrations-errors-not_found = This integration is not available.
+integrations-errors-generic = Check the form and try again.
+
+integrations-provider-comfyui-name = ComfyUI Cloud
+integrations-provider-comfyui-description = Render shot versions on Comfy's managed ComfyUI service.

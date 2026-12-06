@@ -8,6 +8,7 @@ pub mod controllers;
 pub mod data;
 pub mod dtos;
 pub mod initializers;
+pub mod integrations;
 pub mod mailers;
 pub mod models;
 pub mod render;

@@ -9,6 +9,7 @@ pub use super::camera_preset_versions::Entity as CameraPresetVersions;
 pub use super::camera_presets::Entity as CameraPresets;
 pub use super::files::Entity as Files;
 pub use super::folders::Entity as Folders;
+pub use super::integrations::Entity as Integrations;
 pub use super::organization_memberships::Entity as OrganizationMemberships;
 pub use super::organizations::Entity as Organizations;
 pub use super::production_events::Entity as ProductionEvents;

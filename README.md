@@ -163,6 +163,8 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 | `assets/views/design/kitchen_sink.html` | canonical snippet catalog at `/design` |
 | `assets/views/projects/index.html` | Shell-First projects demo at `/projects` |
 | `assets/views/assets/` | Shell-First project chooser and folder browser at `/assets` |
+| `assets/views/integrations/` | Shell-First integration connection settings at `/integrations` |
+| `docs/INTEGRATIONS.md` | provider contract, credentials, health checks, and tests |
 | `tests/styling.rs` | design-token guard |
 
 ### Tailwind source
@@ -300,6 +302,25 @@ patching.
 
 The renderer select currently offers `Mock` only. Rendered files are shown
 inline as video, image, and audio, with a download link.
+
+### Integrations
+
+`GET /integrations` is the Shell-First connection settings page. It configures
+account-level services rather than per-project render tuning.
+
+- `GET /integrations` — Tera shell, provider card skeleton, no records or secrets
+- `GET /integrations.json` — provider metadata plus masked connection health
+- `PUT /integrations/{provider_key}` — save or update a connection
+- `POST /integrations/{provider_key}/test` — test the saved key and persist health
+- `DELETE /integrations/{provider_key}` — remove the connection
+
+ComfyUI Cloud is the first provider. Its health check calls
+`GET https://cloud.comfy.org/api/user` with `X-API-Key`. API keys are stored in
+the local SQLite database and never returned by JSON or HTML; the page only
+shows the last four characters. CI uses a local mocked HTTP server, and
+`tests/requests/integrations.rs` also contains an ignored live check for the
+developer `COMFYUI` key. Read
+[`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) before adding a provider.
 
 ### Media files and project folders
 

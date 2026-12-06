@@ -188,6 +188,7 @@ assets/views/layouts/_studio_sidebar.html         brand, nav, local runtime stat
 assets/views/projects/index.html                  controller root + toolbar + skeleton + dialogs + i18n
 assets/views/assets/index.html                    project chooser shell
 assets/views/assets/folder.html                   folder browser shell + upload controls
+assets/views/integrations/index.html              provider connection settings shell
 assets/views/auth/login.html                      plain Tera sign-in form
 assets/static/javascript/
   lib/api.js                                     fetchJson, ApiError
@@ -199,19 +200,24 @@ assets/static/javascript/
   controllers/projects/index_controller.js       projects list + modal CRUD
   controllers/assets/index_controller.js         project chooser
   controllers/assets/folder_controller.js        folder browser + upload
+  controllers/integrations/index_controller.js   provider connection cards + health checks
   controllers/auth/login_controller.js           login form
   controllers/session_controller.js              sign out
   types/                                         generated ts-rs bindings
 src/initializers/init.rs                          default org/user/membership
 src/controllers/projects.rs                      respond_to + JSON mutations
 src/controllers/assets.rs                        folder pages, create, multi-upload
+src/controllers/integrations.rs                  integrations shell + JSON mutations
 src/controllers/session.rs                       login page + logout (future auth)
 src/controllers/extractors.rs                    LocalUser + OptionalJWT
 src/dtos/projects.rs                             response envelopes
 src/dtos/files.rs                                folder/file envelopes
+src/dtos/integrations.rs                         masked provider/connection envelopes
+src/integrations/                                provider trait, registry, ComfyUI health check
 src/models/projects.rs                           scoped CRUD + ProjectParams
 src/models/folders.rs                            nested folder tree
 src/models/files.rs                              uploads, metadata, storage
+src/models/integrations.rs                       scoped connections, credential merge, health
 ```
 
 No client cache, no poll, no JS chrome, no Turbo.
@@ -502,6 +508,9 @@ Routes:
 - `/assets.json` — local-user project list used by the chooser
 - `/projects/{uid}/assets` — project root folder browser (HTML and JSON)
 - `/projects/{uid}/assets/{folder_uid}` — nested folder browser (HTML and JSON)
+- `/integrations` — Shell-First provider connection settings (HTML and JSON)
+- `/integrations/{provider_key}` — save/delete a connection (JSON only)
+- `/integrations/{provider_key}/test` — test a saved connection (JSON only)
 - `/login` — plain Tera sign-in form, kept for future auth
 - `/logout` — clears the HttpOnly JWT cookie
 

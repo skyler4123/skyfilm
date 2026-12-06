@@ -134,6 +134,8 @@ settings:
     mock:
       delay_ms: 2000
       fail: false
+  integrations:
+    request_timeout_ms: 10000
 
 # Authentication Configuration
 auth:
