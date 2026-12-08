@@ -8,5 +8,8 @@ mod design;
 mod harness;
 mod home;
 mod integrations;
+mod library;
 mod project_dashboard;
 mod projects;
+mod scene_version;
+mod workflow;

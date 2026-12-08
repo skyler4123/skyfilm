@@ -10,24 +10,15 @@ pub struct Model {
     pub updated_at: DateTimeWithTimeZone,
     #[sea_orm(primary_key)]
     pub id: i64,
-    pub organization_id: Option<i64>,
     pub project_id: Option<i64>,
     pub total_bytes: i64,
-    pub asset_versions_bytes: i64,
+    pub library_bytes: i64,
     pub shot_version_outputs_bytes: i64,
     pub recorded_at: DateTimeWithTimeZone,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(
-        belongs_to = "super::organizations::Entity",
-        from = "Column::OrganizationId",
-        to = "super::organizations::Column::Id",
-        on_update = "NoAction",
-        on_delete = "SetNull"
-    )]
-    Organizations,
     #[sea_orm(
         belongs_to = "super::projects::Entity",
         from = "Column::ProjectId",
@@ -36,12 +27,6 @@ pub enum Relation {
         on_delete = "SetNull"
     )]
     Projects,
-}
-
-impl Related<super::organizations::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Organizations.def()
-    }
 }
 
 impl Related<super::projects::Entity> for Entity {

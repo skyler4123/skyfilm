@@ -5,17 +5,8 @@ use skyfilm::app::App;
 use skyfilm::dtos::projects::{
     MessageResponse, ProjectEnvelope, ProjectMutationResponse, ProjectsResponse, ValidationErrors,
 };
-use skyfilm::models::organizations;
 
 use crate::factories::prelude::*;
-
-/// The organization Init creates on every boot. App routes always resolve the
-/// default user, so every request in these tests operates on this organization.
-async fn default_organization(ctx: &loco_rs::app::AppContext) -> organizations::Model {
-    organizations::Model::find_by_slug(&ctx.db, organizations::DEFAULT_SLUG)
-        .await
-        .expect("Init should create the default organization")
-}
 
 fn client_i18n(text: &str) -> serde_json::Value {
     let marker = r#"<script type="application/json" id="client-i18n">"#;
@@ -31,9 +22,7 @@ fn client_i18n(text: &str) -> serde_json::Value {
 #[serial]
 async fn shell_contains_no_records() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
         let project = project()
-            .for_organization(&organization)
             .name("Hidden Apollo")
             .create(&ctx.db)
             .await
@@ -89,11 +78,9 @@ async fn shell_contains_no_records() {
 
 #[tokio::test]
 #[serial]
-async fn json_uses_the_default_user_without_authentication() {
+async fn json_lists_local_projects_without_authentication() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
         let project = project()
-            .for_organization(&organization)
             .name("Local Apollo")
             .create(&ctx.db)
             .await
@@ -118,49 +105,8 @@ async fn json_uses_the_default_user_without_authentication() {
 
 #[tokio::test]
 #[serial]
-async fn json_is_scoped_to_the_default_organization() {
-    request::<App, _, _>(|request, ctx| async move {
-        let default_org = default_organization(&ctx).await;
-        project()
-            .for_organization(&default_org)
-            .name("Apollo")
-            .create(&ctx.db)
-            .await
-            .expect("project in the default organization");
-
-        let other_organization = organization()
-            .name("Other Studio")
-            .create(&ctx.db)
-            .await
-            .expect("other organization");
-        project()
-            .for_organization(&other_organization)
-            .name("Borealis")
-            .create(&ctx.db)
-            .await
-            .expect("project in another organization");
-        project()
-            .name("Unscoped")
-            .create(&ctx.db)
-            .await
-            .expect("unscoped project");
-
-        let res = request.get("/projects.json").await;
-        assert_eq!(res.status_code(), 200);
-        let body: ProjectsResponse = serde_json::from_str(&res.text()).expect("projects JSON");
-        assert_eq!(body.projects.len(), 1);
-        assert_eq!(body.projects[0].name, "Apollo");
-        assert_eq!(body.pagination.total_items, 1);
-    })
-    .await;
-}
-
-#[tokio::test]
-#[serial]
 async fn can_create_read_update_and_delete_a_project() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
-
         let res = request
             .post("/projects.json")
             .json(&serde_json::json!({
@@ -180,11 +126,7 @@ async fn can_create_read_update_and_delete_a_project() {
         let saved = skyfilm::models::projects::Model::find_by_uid(&ctx.db, uid)
             .await
             .expect("project should be saved");
-        assert_eq!(
-            saved.organization_id,
-            Some(organization.id),
-            "projects should be created in the default organization"
-        );
+        assert_eq!(saved.name, "Apollo");
 
         let res = request.get(&format!("/projects/{uid}.json")).await;
         assert_eq!(res.status_code(), 200);
@@ -264,20 +206,9 @@ async fn validation_errors_use_the_stable_envelope() {
 
 #[tokio::test]
 #[serial]
-async fn projects_outside_the_default_organization_are_not_visible() {
-    request::<App, _, _>(|request, ctx| async move {
-        let other_organization = organization()
-            .name("Other Studio")
-            .create(&ctx.db)
-            .await
-            .expect("other organization");
-        let project = project()
-            .for_organization(&other_organization)
-            .name("Private Apollo")
-            .create(&ctx.db)
-            .await
-            .expect("project");
-        let uid = project.uid;
+async fn missing_projects_return_not_found() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let uid = uuid::Uuid::new_v4();
 
         for res in [
             request.get(&format!("/projects/{uid}.json")).await,
@@ -295,13 +226,6 @@ async fn projects_outside_the_default_organization_are_not_visible() {
             let errors: ValidationErrors = serde_json::from_str(&res.text()).expect("error JSON");
             assert!(errors.errors.iter().any(|error| error.code == "not_found"));
         }
-
-        assert!(
-            skyfilm::models::projects::Model::find_by_uid(&ctx.db, uid)
-                .await
-                .is_ok(),
-            "the project outside the default organization must still exist"
-        );
     })
     .await;
 }
@@ -310,14 +234,8 @@ async fn projects_outside_the_default_organization_are_not_visible() {
 #[serial]
 async fn list_pagination_is_returned_in_the_envelope() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
         for name in ["One", "Two", "Three"] {
-            project()
-                .for_organization(&organization)
-                .name(name)
-                .create(&ctx.db)
-                .await
-                .expect("project");
+            project().name(name).create(&ctx.db).await.expect("project");
         }
 
         let res = request.get("/projects.json?page=1&page_size=2").await;
@@ -336,9 +254,7 @@ async fn list_pagination_is_returned_in_the_envelope() {
 #[serial]
 async fn list_returns_card_counts_filters_searches_and_sorts() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
         let apollo = project()
-            .for_organization(&organization)
             .name("Apollo")
             .logline("A moon mission.")
             .status("draft")
@@ -346,7 +262,6 @@ async fn list_returns_card_counts_filters_searches_and_sorts() {
             .await
             .expect("apollo");
         let neon = project()
-            .for_organization(&organization)
             .name("Neon Meridian")
             .logline("A harbor courier intercepts a workprint.")
             .status("active")
@@ -354,7 +269,6 @@ async fn list_returns_card_counts_filters_searches_and_sorts() {
             .await
             .expect("neon");
         let _solstice = project()
-            .for_organization(&organization)
             .name("Solstice 9")
             .logline("A conservatory's final bloom.")
             .status("archived")

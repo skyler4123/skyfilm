@@ -1,12 +1,13 @@
 pub mod assets;
-pub mod auth;
 pub mod design;
 pub mod errors;
 pub mod extractors;
 pub mod files;
 pub mod integrations;
+pub mod library;
 pub mod page;
 pub mod projects;
+pub mod scene_versions;
 pub mod scenes;
-pub mod session;
 pub mod shot_versions;
+pub mod workflows;

@@ -19,6 +19,7 @@ pub fn model_error_response(error: ModelError) -> Result<Response> {
                     fields.push(FieldError {
                         field: field.clone(),
                         code: error.code,
+                        message: error.message,
                     });
                 }
             }
@@ -30,6 +31,7 @@ pub fn model_error_response(error: ModelError) -> Result<Response> {
             errors: vec![FieldError {
                 field: "base".to_string(),
                 code: "not_found".to_string(),
+                message: None,
             }],
         }),
         error => Err(error.into()),

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Pagination metadata shared by JSON list responses.
-#[derive(Debug, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
 pub struct Pagination {
     #[ts(type = "number")]
@@ -41,6 +41,8 @@ pub struct MessageResponse {
 pub struct FieldError {
     pub field: String,
     pub code: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 /// The error envelope for 422 and 404 responses.

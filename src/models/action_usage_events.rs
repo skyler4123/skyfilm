@@ -28,20 +28,6 @@ impl Model {
         model.ok_or(ModelError::EntityNotFound)
     }
 
-    /// The organization this event is scoped to, when set.
-    ///
-    /// # Errors
-    /// Returns a database error when the query fails.
-    pub async fn organization(
-        &self,
-        db: &DatabaseConnection,
-    ) -> ModelResult<Option<super::organizations::Model>> {
-        Ok(self
-            .find_related(super::organizations::Entity)
-            .one(db)
-            .await?)
-    }
-
     /// The project this event is scoped to, when set.
     ///
     /// # Errors
@@ -51,14 +37,6 @@ impl Model {
         db: &DatabaseConnection,
     ) -> ModelResult<Option<super::projects::Model>> {
         Ok(self.find_related(super::projects::Entity).one(db).await?)
-    }
-
-    /// The user this event is scoped to, when set.
-    ///
-    /// # Errors
-    /// Returns a database error when the query fails.
-    pub async fn user(&self, db: &DatabaseConnection) -> ModelResult<Option<super::users::Model>> {
-        Ok(self.find_related(super::users::Entity).one(db).await?)
     }
 }
 

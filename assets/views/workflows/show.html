@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+
+{% block page %}
+<div
+  class="mx-auto flex max-w-7xl flex-col gap-6"
+  data-controller="workflows--show"
+  data-workflows--show-json-url-value="{{ json_url }}"
+  data-workflows--show-export-url-value="{{ export_url }}"
+  data-workflows--show-sync-url-value="{{ sync_url }}"
+  data-workflows--show-seed-url-value="{{ seed_url }}"
+  data-workflows--show-promote-url-value="{{ promote_url }}"
+  data-testid="workflow-page"
+>
+  <header class="flex flex-col gap-4">
+    <nav class="flex items-center gap-2 text-sm" aria-label="Breadcrumb">
+      <a href="{{ project_url }}" class="inline-flex cursor-pointer items-center gap-1 text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
+        <span>{{ t(key="workflow-back", lang=locale) }}</span>
+      </a>
+    </nav>
+    <div class="flex flex-col gap-1">
+      <h1 class="text-3xl font-bold text-foreground">{{ t(key="workflow-title", lang=locale) }}</h1>
+      <p class="max-w-2xl text-sm text-muted-foreground">{{ t(key="workflow-subtitle", lang=locale) }}</p>
+    </div>
+  </header>
+
+  <div
+    id="workflow-content"
+    class="flex flex-col gap-6"
+    data-workflows--show-target="content"
+    aria-busy="true"
+    data-testid="workflow-content"
+  >
+    <span class="sr-only">{{ t(key="library-loading", lang=locale) }}</span>
+    <div class="rounded-xl border border-line bg-card p-6 shadow-sm">
+      <div class="h-8 w-1/3 animate-pulse rounded bg-muted"></div>
+      <div class="mt-5 h-32 animate-pulse rounded-lg bg-muted"></div>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="client-i18n">
+{
+  "common-error": {{ t(key="common-error", lang=locale) | json_encode() | safe }},
+  "common-retry": {{ t(key="common-retry", lang=locale) | json_encode() | safe }},
+  "library-loading": {{ t(key="library-loading", lang=locale) | json_encode() | safe }},
+  "workflow-no-workflow": {{ t(key="workflow-no-workflow", lang=locale) | json_encode() | safe }},
+  "workflow-seed-bundled": {{ t(key="workflow-seed-bundled", lang=locale) | json_encode() | safe }},
+  "workflow-seed-scene": {{ t(key="workflow-seed-scene", lang=locale) | json_encode() | safe }},
+  "workflow-source": {{ t(key="workflow-source", lang=locale) | json_encode() | safe }},
+  "workflow-adapter": {{ t(key="workflow-adapter", lang=locale) | json_encode() | safe }},
+  "workflow-stale": {{ t(key="workflow-stale", lang=locale) | json_encode() | safe }},
+  "workflow-api-missing": {{ t(key="workflow-api-missing", lang=locale) | json_encode() | safe }},
+  "workflow-export-ui": {{ t(key="workflow-export-ui", lang=locale) | json_encode() | safe }},
+  "workflow-export-api": {{ t(key="workflow-export-api", lang=locale) | json_encode() | safe }},
+  "workflow-ui-json": {{ t(key="workflow-ui-json", lang=locale) | json_encode() | safe }},
+  "workflow-api-json": {{ t(key="workflow-api-json", lang=locale) | json_encode() | safe }},
+  "workflow-bindings-json": {{ t(key="workflow-bindings-json", lang=locale) | json_encode() | safe }},
+  "workflow-sync": {{ t(key="workflow-sync", lang=locale) | json_encode() | safe }},
+  "workflow-load-file": {{ t(key="workflow-load-file", lang=locale) | json_encode() | safe }},
+  "workflow-toast-synced": {{ t(key="workflow-toast-synced", lang=locale) | json_encode() | safe }},
+  "workflow-toast-seeded": {{ t(key="workflow-toast-seeded", lang=locale) | json_encode() | safe }},
+  "workflow-toast-promoted": {{ t(key="workflow-toast-promoted", lang=locale) | json_encode() | safe }},
+  "workflow-promote": {{ t(key="workflow-promote", lang=locale) | json_encode() | safe }},
+  "workflow-toast-error": {{ t(key="workflow-toast-error", lang=locale) | json_encode() | safe }},
+  "workflow-json-invalid": {{ t(key="workflow-json-invalid", lang=locale) | json_encode() | safe }},
+  "workflow-origin-bundled": {{ t(key="workflow-origin-bundled", lang=locale) | json_encode() | safe }},
+  "workflow-origin-scene": {{ t(key="workflow-origin-scene", lang=locale) | json_encode() | safe }},
+  "workflow-origin-synced": {{ t(key="workflow-origin-synced", lang=locale) | json_encode() | safe }},
+  "workflow-origin-manual": {{ t(key="workflow-origin-manual", lang=locale) | json_encode() | safe }},
+  "workflow-status-api-ready": {{ t(key="workflow-status-api-ready", lang=locale) | json_encode() | safe }},
+  "workflow-status-api-stale": {{ t(key="workflow-status-api-stale", lang=locale) | json_encode() | safe }},
+  "workflow-status-ui-only": {{ t(key="workflow-status-ui-only", lang=locale) | json_encode() | safe }},
+  "workflow-status-empty": {{ t(key="workflow-status-empty", lang=locale) | json_encode() | safe }}
+}
+</script>
+{% endblock %}

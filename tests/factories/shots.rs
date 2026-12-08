@@ -103,6 +103,7 @@ impl Factory for ShotFactory {
 #[derive(Clone, Default)]
 pub struct ShotVersionFactory {
     shot_id: Option<i64>,
+    scene_version_id: Option<i64>,
     camera_preset_version_id: Option<i64>,
     prompt_preset_version_id: Option<i64>,
     version_number: Option<i64>,
@@ -134,6 +135,12 @@ impl ShotVersionFactory {
         version: &skyfilm::models::camera_preset_versions::Model,
     ) -> Self {
         self.camera_preset_version_id = Some(version.id);
+        self
+    }
+
+    #[must_use]
+    pub fn with_scene_version(mut self, version: &skyfilm::models::scene_versions::Model) -> Self {
+        self.scene_version_id = Some(version.id);
         self
     }
 
@@ -219,6 +226,7 @@ impl Factory for ShotVersionFactory {
 
         shot_versions::ActiveModel {
             shot_id: ActiveValue::Set(shot_id),
+            scene_version_id: ActiveValue::Set(self.scene_version_id),
             camera_preset_version_id: ActiveValue::Set(self.camera_preset_version_id),
             prompt_preset_version_id: ActiveValue::Set(self.prompt_preset_version_id),
             version_number: ActiveValue::Set(self.version_number.unwrap_or(1)),

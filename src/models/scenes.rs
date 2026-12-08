@@ -91,6 +91,36 @@ impl Model {
             .await?)
     }
 
+    /// Scene versions for this scene, newest first.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn versions(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<super::scene_versions::Model>> {
+        Ok(self
+            .find_related(super::scene_versions::Entity)
+            .order_by_desc(super::scene_versions::Column::VersionNumber)
+            .all(db)
+            .await?)
+    }
+
+    /// The latest scene version, when one exists.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn latest_version(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Option<super::scene_versions::Model>> {
+        Ok(super::scene_versions::Entity::find()
+            .filter(super::scene_versions::Column::SceneId.eq(self.id))
+            .order_by_desc(super::scene_versions::Column::VersionNumber)
+            .one(db)
+            .await?)
+    }
+
     /// Create a scene together with its first shot and first shot version.
     ///
     /// Skyfilm's current artist dashboard has one shot per scene. The scene
@@ -165,6 +195,18 @@ impl Model {
         .insert(&txn)
         .await?;
 
+        let scene_version = super::scene_versions::ActiveModel {
+            scene_id: ActiveValue::Set(scene.id),
+            version_number: ActiveValue::Set(1),
+            title: ActiveValue::Set(slugline.to_string()),
+            shared_prompt: ActiveValue::Set(String::new()),
+            default_adapter_key: ActiveValue::Set(Some(defaults.adapter_key.clone())),
+            default_workflow_profile_key: ActiveValue::Set(defaults.workflow_profile_key.clone()),
+            ..Default::default()
+        }
+        .insert(&txn)
+        .await?;
+
         let shot = super::shots::ActiveModel {
             project_id: ActiveValue::Set(project.id),
             scene_id: ActiveValue::Set(Some(scene.id)),
@@ -179,6 +221,7 @@ impl Model {
 
         let version = super::shot_versions::ActiveModel {
             shot_id: ActiveValue::Set(shot.id),
+            scene_version_id: ActiveValue::Set(Some(scene_version.id)),
             version_number: ActiveValue::Set(1),
             adapter_key: ActiveValue::Set(Some(defaults.adapter_key.clone())),
             workflow_profile_key: ActiveValue::Set(defaults.workflow_profile_key.clone()),

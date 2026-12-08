@@ -8,9 +8,8 @@ const XSS_NAME: &str = r#"<img src=x onerror="window.__xss=1">"#;
 
 #[tokio::test]
 #[serial]
-async fn projects_page_works_without_login_and_handles_crud_and_escaping() {
+async fn projects_page_handles_crud_and_escaping() {
     Box::pin(run_test(|driver, ctx| async move {
-        // No login step: app routes resolve the default user from Init.
         driver.goto(ctx.url("/projects")).await?;
         wait_for_testid(&driver, "projects-empty").await;
 
@@ -147,21 +146,6 @@ async fn projects_page_filters_searches_sorts_and_clears_filters() {
 
         Ok(())
     }))
-    .await;
-}
-
-/// The login feature stays in the app even though it is not on the app path.
-#[tokio::test]
-#[serial]
-async fn login_page_still_renders() {
-    run_test(|driver, ctx| async move {
-        driver.goto(ctx.url("/login")).await?;
-        wait_for_testid(&driver, "login-email").await;
-        wait_for_testid(&driver, "login-password").await;
-        wait_for_testid(&driver, "login-submit").await;
-
-        Ok(())
-    })
     .await;
 }
 

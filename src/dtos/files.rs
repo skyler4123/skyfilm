@@ -5,7 +5,7 @@ use crate::dtos::common::Pagination;
 use crate::models::{files, folders, projects};
 
 /// The wire representation of a folder.
-#[derive(Debug, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
 pub struct FolderSummary {
     pub uid: String,
@@ -26,7 +26,7 @@ impl From<&folders::Model> for FolderSummary {
 }
 
 /// The wire representation of one stored file attachment.
-#[derive(Debug, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
 pub struct FileSummary {
     pub uid: String,
@@ -62,7 +62,7 @@ impl From<&files::Model> for FileSummary {
 }
 
 /// The project identity shown on an Assets page.
-#[derive(Debug, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
 pub struct ProjectRef {
     pub uid: String,
@@ -79,7 +79,7 @@ impl From<&projects::Model> for ProjectRef {
 }
 
 /// A folder plus its breadcrumb, child folders, and one page of files.
-#[derive(Debug, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
 pub struct FolderContentsResponse {
     pub project: ProjectRef,
@@ -91,14 +91,14 @@ pub struct FolderContentsResponse {
 }
 
 /// The single-file envelope for `GET /files/{uid}`.
-#[derive(Debug, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
 pub struct FileEnvelope {
     pub file: FileSummary,
 }
 
 /// A successful folder creation. `message` is a translation key.
-#[derive(Debug, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
 pub struct FolderMutationResponse {
     pub message: String,
@@ -106,7 +106,7 @@ pub struct FolderMutationResponse {
 }
 
 /// A successful upload. `message` is a translation key the client resolves.
-#[derive(Debug, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
 pub struct FilesMutationResponse {
     pub message: String,

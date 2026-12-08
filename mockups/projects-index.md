@@ -21,8 +21,6 @@ is a studio rail plus a responsive card grid with status tabs, search, and sort.
 - No projects: dashed empty state with a create CTA.
 - No matches: dashed empty state with **Clear filters**.
 - Error: the Shell-First error panel with retry.
-- Sign in required: retained for the future auth mode; `LocalUser` never
-  produces a 401 in the current local stage.
 
 ## Decisions
 
@@ -36,5 +34,3 @@ is a studio rail plus a responsive card grid with status tabs, search, and sort.
 - Assets and Settings are present in the studio rail as disabled “Soon” items.
 - Delete lives inside the edit dialog so the cards keep the mockup's single
   Edit action. The existing confirmation dialog remains.
-- The Sign out button is removed for now; `/logout` and the auth code remain for
-  the future auth path.

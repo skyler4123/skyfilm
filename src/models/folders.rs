@@ -12,6 +12,18 @@ pub const DEFAULT_NAME: &str = "Files";
 /// The system folder under the project root that groups shot folders.
 pub const SHOTS_NAME: &str = "Shots";
 
+/// The system folder under the project root that groups reusable creative
+/// media: character references, location references, images, and audio.
+pub const LIBRARY_NAME: &str = "Library";
+/// Library subfolder for character reference images.
+pub const CHARACTERS_NAME: &str = "Characters";
+/// Library subfolder for location references and ambience.
+pub const LOCATIONS_NAME: &str = "Locations";
+/// Library subfolder for reusable reference images.
+pub const IMAGES_NAME: &str = "Images";
+/// Library subfolder for reusable audio tracks.
+pub const AUDIO_NAME: &str = "Audio";
+
 /// The request body for creating a child folder.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export, export_to = "../assets/static/javascript/types/")]
@@ -80,22 +92,6 @@ impl Model {
             .one(db)
             .await?
             .ok_or(ModelError::EntityNotFound)
-    }
-
-    /// Find a folder the user can see through its project organization.
-    ///
-    /// # Errors
-    /// Returns `ModelError::EntityNotFound` when the folder does not exist or
-    /// its project is outside the user's organizations.
-    pub async fn find_for_user(
-        db: &DatabaseConnection,
-        uid: Uuid,
-        user: &super::users::Model,
-    ) -> ModelResult<(Self, super::projects::Model)> {
-        let folder = Self::find_by_uid(db, uid).await?;
-        let project = folder.project(db).await?;
-        super::projects::Model::find_for_user(db, project.uid, user).await?;
-        Ok((folder, project))
     }
 
     /// The project that owns this folder.
@@ -194,6 +190,9 @@ impl Model {
         if name.chars().count() > 120 {
             return Err(crate::models::field_error("name", "too_long"));
         }
+        if parent.parent_id.is_none() && matches!(name, SHOTS_NAME | LIBRARY_NAME) {
+            return Err(crate::models::field_error("name", "reserved"));
+        }
 
         let duplicate = Entity::find()
             .filter(Column::ProjectId.eq(project.id))
@@ -260,6 +259,82 @@ impl Model {
             }
             Err(error) => Err(error),
         }
+    }
+
+    /// The system `Library` folder under a project root.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the project has no root folder or the
+    /// library folder has not been created yet.
+    pub async fn find_library_for_project<C>(db: &C, project_id: i64) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        let root = Self::find_for_project(db, project_id).await?;
+        Entity::find()
+            .filter(Column::ProjectId.eq(project_id))
+            .filter(Column::ParentId.eq(root.id))
+            .filter(Column::Name.eq(LIBRARY_NAME))
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Find or create the system `Library` folder under a project root.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the project has no root folder, or a
+    /// database error.
+    pub async fn ensure_library_for_project<C>(db: &C, project_id: i64) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        match Self::find_library_for_project(db, project_id).await {
+            Ok(folder) => Ok(folder),
+            Err(ModelError::EntityNotFound) => {
+                let root = Self::find_for_project(db, project_id).await?;
+                ActiveModel {
+                    project_id: ActiveValue::Set(project_id),
+                    parent_id: ActiveValue::Set(Some(root.id)),
+                    name: ActiveValue::Set(LIBRARY_NAME.to_string()),
+                    ..Default::default()
+                }
+                .insert(db)
+                .await
+                .map_err(Into::into)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Find or create one of the library's system subfolders.
+    ///
+    /// # Errors
+    /// Returns `EntityNotFound` when the project has no root folder, or a
+    /// database error.
+    pub async fn ensure_library_child<C>(db: &C, project_id: i64, name: &str) -> ModelResult<Self>
+    where
+        C: ConnectionTrait,
+    {
+        let library = Self::ensure_library_for_project(db, project_id).await?;
+        if let Some(folder) = Entity::find()
+            .filter(Column::ProjectId.eq(project_id))
+            .filter(Column::ParentId.eq(library.id))
+            .filter(Column::Name.eq(name))
+            .one(db)
+            .await?
+        {
+            return Ok(folder);
+        }
+        ActiveModel {
+            project_id: ActiveValue::Set(project_id),
+            parent_id: ActiveValue::Set(Some(library.id)),
+            name: ActiveValue::Set(name.to_string()),
+            ..Default::default()
+        }
+        .insert(db)
+        .await
+        .map_err(Into::into)
     }
 
     /// The folder that owns one shot.

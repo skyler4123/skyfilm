@@ -124,6 +124,7 @@ pub struct SceneDashboardSummary {
     pub slugline: String,
     pub summary: Option<String>,
     pub status: String,
+    pub scene_version_uid: Option<String>,
     pub shots: Vec<ShotDashboardSummary>,
 }
 
@@ -168,6 +169,10 @@ impl ProjectEnvelope {
                     slugline: scene_dashboard.scene.slugline.clone(),
                     summary: scene_dashboard.scene.summary.clone(),
                     status: scene_dashboard.scene.status.clone(),
+                    scene_version_uid: scene_dashboard
+                        .scene_version
+                        .as_ref()
+                        .map(|version| version.uid.to_string()),
                     shots: scene_dashboard
                         .shots
                         .iter()

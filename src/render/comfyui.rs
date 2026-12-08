@@ -17,6 +17,7 @@ use crate::models::integrations;
 
 use super::adapter::{RenderAdapter, RenderArtifact, RenderHandle, RenderProgress, RenderRequest};
 use super::sample::{self, SampleImage};
+use super::workflow_compiler::{patch_workflow, set_input};
 
 const DEFAULT_PROFILE: &str = "vidu_q2_r2v";
 const SUPPORTED_PROFILES: &[&str] = &[DEFAULT_PROFILE];
@@ -40,8 +41,8 @@ const VIDU_Q2_R2V_PROFILE: WorkflowProfile = WorkflowProfile {
 
 /// Render through a ComfyUI Cloud connection.
 ///
-/// The adapter resolves its credentials from the project organization's
-/// enabled `comfyui` integration. Renderer tuning still lives in the matching
+/// The adapter resolves its credentials from the enabled `comfyui`
+/// integration. Renderer tuning still lives in the matching
 /// `render_adapter_configs` row; this adapter only needs the endpoint and key.
 pub struct ComfyUiAdapter;
 
@@ -53,21 +54,51 @@ impl RenderAdapter for ComfyUiAdapter {
 
     async fn submit(&self, ctx: &AppContext, request: &RenderRequest) -> Result<RenderHandle> {
         let connection = resolve_connection(ctx, request).await?;
-        let profile = resolve_profile(request)?;
-        let mut workflow = build_workflow(profile, request)?;
         let client = http_client()?;
-
-        for image in profile.images {
-            let uploaded = upload_image(
-                &client,
-                &connection,
-                image.filename,
-                image.content_type,
-                image.bytes,
-            )
-            .await?;
-            set_workflow_input(&mut workflow, image.node, "image", Value::String(uploaded))?;
-        }
+        let seed = request.render_params.get("seed").and_then(Value::as_u64);
+        let (workflow, source) = if let Some(stored) = &request.workflow {
+            let mut workflow = stored.clone();
+            if let Some(bindings) = &request.bindings {
+                let prompt = request
+                    .compiled_prompt
+                    .as_deref()
+                    .or(request.director_prompt.as_deref());
+                patch_workflow(&mut workflow, bindings, prompt, seed)
+                    .map_err(|error| Error::string(&format!("workflow patch failed: {error}")))?;
+            }
+            for asset in &request.assets {
+                let uploaded = upload_image(
+                    &client,
+                    &connection,
+                    &asset.filename,
+                    &asset.content_type,
+                    &asset.bytes,
+                )
+                .await?;
+                if let Some(bindings) = &request.bindings {
+                    if let Some(slot) = bindings.slots.get(&asset.slot_key) {
+                        set_input(&mut workflow, slot, Value::String(uploaded))
+                            .map_err(|error| Error::string(&error))?;
+                    }
+                }
+            }
+            (workflow, "stored")
+        } else {
+            let profile = resolve_profile(request)?;
+            let mut workflow = build_workflow(profile, request)?;
+            for image in profile.images {
+                let uploaded = upload_image(
+                    &client,
+                    &connection,
+                    image.filename,
+                    image.content_type,
+                    image.bytes,
+                )
+                .await?;
+                set_workflow_input(&mut workflow, image.node, "image", Value::String(uploaded))?;
+            }
+            (workflow, profile.key)
+        };
 
         let payload = json!({
             "prompt": workflow,
@@ -105,7 +136,7 @@ impl RenderAdapter for ComfyUiAdapter {
 
         tracing::info!(
             shot_version_id = request.shot_version_id,
-            profile = profile.key,
+            workflow_source = source,
             prompt_id = prompt_id,
             "submitted ComfyUI Cloud render"
         );
@@ -226,6 +257,31 @@ pub fn supported_profiles() -> &'static [&'static str] {
     SUPPORTED_PROFILES
 }
 
+/// The bundled API-format workflow, parsed as JSON.
+///
+/// # Errors
+/// Returns an error when the embedded sample is not valid JSON.
+pub fn bundled_api_workflow() -> Result<Value> {
+    serde_json::from_str(VIDU_Q2_R2V_PROFILE.workflow_json)
+        .map_err(|error| Error::string(&format!("invalid bundled ComfyUI workflow: {error}")))
+}
+
+/// The node that receives the prompt and seed in the bundled workflow.
+#[must_use]
+pub fn bundled_prompt_node() -> &'static str {
+    VIDU_Q2_R2V_PROFILE.prompt_node
+}
+
+/// The `LoadImage` nodes in the bundled workflow, in subject order.
+#[must_use]
+pub fn bundled_image_nodes() -> Vec<&'static str> {
+    VIDU_Q2_R2V_PROFILE
+        .images
+        .iter()
+        .map(|image| image.node)
+        .collect()
+}
+
 /// Read the sample prompt embedded in a bundled workflow.
 ///
 /// New shot versions use this as their default director prompt so the first
@@ -261,11 +317,7 @@ fn output_kind() -> String {
 }
 
 async fn resolve_connection(ctx: &AppContext, request: &RenderRequest) -> Result<Connection> {
-    let organization_id = request.organization_id.ok_or_else(|| {
-        Error::string("ComfyUI Cloud render requires the project to belong to an organization")
-    })?;
     let integration = integrations::Entity::find()
-        .filter(integrations::Column::OrganizationId.eq(organization_id))
         .filter(integrations::Column::ProviderKey.eq("comfyui"))
         .one(&ctx.db)
         .await?

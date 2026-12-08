@@ -7,7 +7,6 @@
   data-integrations--index-json-url-value="{{ json_url }}"
   data-integrations--index-save-url-template-value="{{ save_url_template }}"
   data-integrations--index-test-url-template-value="{{ test_url_template }}"
-  data-integrations--index-login-url-value="{{ login_url }}"
   data-testid="integrations-page"
 >
   <header class="flex flex-col gap-2">
@@ -88,9 +87,6 @@
   "integrations-loading": {{ t(key="integrations-loading", lang=locale) | json_encode() | safe }},
   "integrations-empty-title": {{ t(key="integrations-empty-title", lang=locale) | json_encode() | safe }},
   "integrations-empty-body": {{ t(key="integrations-empty-body", lang=locale) | json_encode() | safe }},
-  "integrations-sign-in-title": {{ t(key="integrations-sign-in-title", lang=locale) | json_encode() | safe }},
-  "integrations-sign-in-body": {{ t(key="integrations-sign-in-body", lang=locale) | json_encode() | safe }},
-  "integrations-sign-in-action": {{ t(key="integrations-sign-in-action", lang=locale) | json_encode() | safe }},
   "integrations-status-configured": {{ t(key="integrations-status-configured", lang=locale) | json_encode() | safe }},
   "integrations-status-not-configured": {{ t(key="integrations-status-not-configured", lang=locale) | json_encode() | safe }},
   "integrations-status-untested": {{ t(key="integrations-status-untested", lang=locale) | json_encode() | safe }},

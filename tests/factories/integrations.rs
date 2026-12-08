@@ -6,7 +6,6 @@ use super::Factory;
 /// Build a persisted integration connection.
 #[derive(Clone, Default)]
 pub struct IntegrationFactory {
-    organization_id: Option<i64>,
     provider_key: Option<String>,
     endpoint_url: Option<String>,
     credentials_json: Option<serde_json::Value>,
@@ -17,15 +16,6 @@ pub struct IntegrationFactory {
 }
 
 impl IntegrationFactory {
-    #[must_use]
-    pub fn for_organization(
-        mut self,
-        organization: &skyfilm::models::organizations::Model,
-    ) -> Self {
-        self.organization_id = Some(organization.id);
-        self
-    }
-
     #[must_use]
     pub fn provider_key(mut self, provider_key: impl Into<String>) -> Self {
         self.provider_key = Some(provider_key.into());
@@ -63,13 +53,7 @@ impl Factory for IntegrationFactory {
     type Model = integrations::Model;
 
     async fn create(self, db: &DatabaseConnection) -> ModelResult<Self::Model> {
-        let organization_id = match self.organization_id {
-            Some(id) => id,
-            None => super::organizations::organization().create(db).await?.id,
-        };
-
         integrations::ActiveModel {
-            organization_id: ActiveValue::Set(organization_id),
             provider_key: ActiveValue::Set(
                 self.provider_key.unwrap_or_else(|| "comfyui".to_string()),
             ),

@@ -1,0 +1,81 @@
+{% extends "layouts/app.html" %}
+
+{% block page %}
+<div
+  class="mx-auto flex max-w-7xl flex-col gap-6"
+  data-controller="scene-versions--show"
+  data-scene-versions--show-json-url-value="{{ json_url }}"
+  data-scene-versions--show-library-url-value="{{ library_url }}"
+  data-scene-versions--show-characters-url-value="{{ characters_url }}"
+  data-scene-versions--show-locations-url-value="{{ locations_url }}"
+  data-scene-versions--show-images-url-value="{{ images_url }}"
+  data-scene-versions--show-audio-tracks-url-value="{{ audio_tracks_url }}"
+  data-scene-versions--show-spawn-url-value="{{ spawn_url }}"
+  data-scene-versions--show-create-url-value="{{ create_url }}"
+  data-testid="scene-version-page"
+>
+  <header class="flex flex-col gap-4">
+    <nav class="flex items-center gap-2 text-sm" aria-label="Breadcrumb">
+      <a href="{{ project_url }}" class="inline-flex cursor-pointer items-center gap-1 text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
+        <span>{{ t(key="scene-version-back", lang=locale) }}</span>
+      </a>
+    </nav>
+    <div class="flex flex-col gap-1">
+      <h1 class="text-3xl font-bold text-foreground">{{ t(key="scene-version-title", lang=locale) }}</h1>
+      <p class="max-w-2xl text-sm text-muted-foreground">{{ t(key="scene-version-subtitle", lang=locale) }}</p>
+    </div>
+  </header>
+
+  <div
+    id="scene-version-content"
+    class="flex flex-col gap-6"
+    data-scene-versions--show-target="content"
+    aria-busy="true"
+    data-testid="scene-version-content"
+  >
+    <span class="sr-only">{{ t(key="library-loading", lang=locale) }}</span>
+    <div class="rounded-xl border border-line bg-card p-6 shadow-sm">
+      <div class="h-8 w-1/3 animate-pulse rounded bg-muted"></div>
+      <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="h-32 animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-32 animate-pulse rounded-lg bg-muted"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="client-i18n">
+{
+  "common-error": {{ t(key="common-error", lang=locale) | json_encode() | safe }},
+  "common-retry": {{ t(key="common-retry", lang=locale) | json_encode() | safe }},
+  "library-loading": {{ t(key="library-loading", lang=locale) | json_encode() | safe }},
+  "scene-version-version": {{ t(key="scene-version-version", lang=locale) | json_encode() | safe }},
+  "scene-version-title-label": {{ t(key="scene-version-title-label", lang=locale) | json_encode() | safe }},
+  "scene-version-shared-prompt": {{ t(key="scene-version-shared-prompt", lang=locale) | json_encode() | safe }},
+  "scene-version-shared-prompt-placeholder": {{ t(key="scene-version-shared-prompt-placeholder", lang=locale) | json_encode() | safe }},
+  "scene-version-save": {{ t(key="scene-version-save", lang=locale) | json_encode() | safe }},
+  "scene-version-new": {{ t(key="scene-version-new", lang=locale) | json_encode() | safe }},
+  "scene-version-spawn": {{ t(key="scene-version-spawn", lang=locale) | json_encode() | safe }},
+  "scene-version-spawning": {{ t(key="scene-version-spawning", lang=locale) | json_encode() | safe }},
+  "scene-version-characters": {{ t(key="scene-version-characters", lang=locale) | json_encode() | safe }},
+  "scene-version-locations": {{ t(key="scene-version-locations", lang=locale) | json_encode() | safe }},
+  "scene-version-images": {{ t(key="scene-version-images", lang=locale) | json_encode() | safe }},
+  "scene-version-audio": {{ t(key="scene-version-audio", lang=locale) | json_encode() | safe }},
+  "scene-version-add": {{ t(key="scene-version-add", lang=locale) | json_encode() | safe }},
+  "scene-version-remove": {{ t(key="scene-version-remove", lang=locale) | json_encode() | safe }},
+  "scene-version-alias": {{ t(key="scene-version-alias", lang=locale) | json_encode() | safe }},
+  "scene-version-override": {{ t(key="scene-version-override", lang=locale) | json_encode() | safe }},
+  "scene-version-primary": {{ t(key="scene-version-primary", lang=locale) | json_encode() | safe }},
+  "scene-version-empty": {{ t(key="scene-version-empty", lang=locale) | json_encode() | safe }},
+  "scene-version-no-available": {{ t(key="scene-version-no-available", lang=locale) | json_encode() | safe }},
+  "scene-version-toast-saved": {{ t(key="scene-version-toast-saved", lang=locale) | json_encode() | safe }},
+  "scene-version-toast-spawned": {{ t(key="scene-version-toast-spawned", lang=locale) | json_encode() | safe }},
+  "scene-version-toast-spawned-none": {{ t(key="scene-version-toast-spawned-none", lang=locale) | json_encode() | safe }},
+  "scene-version-errors-generic": {{ t(key="scene-version-errors-generic", lang=locale) | json_encode() | safe }},
+  "scene-version-errors-in_use": {{ t(key="scene-version-errors-in_use", lang=locale) | json_encode() | safe }}
+}
+</script>
+{% endblock %}

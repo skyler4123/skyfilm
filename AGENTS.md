@@ -37,9 +37,9 @@ not, read it directly — it is a normal markdown file.
 1. **Generate, then edit.** `cargo loco generate <thing>` writes the file *and*
    the wiring. Rust has no autoloading; hand-wiring is how "the handler exists
    but 404s" happens.
-2. **Use the batteries.** This app already has an ORM, queue, scheduler, mailer,
-   task runner, storage, cache, and test harness. Adding a crate for something
-   Loco already does is the most common mistake.
+2. **Use the batteries.** This app already has an ORM, queue, scheduler, task
+   runner, storage, cache, and test harness. Adding a crate for something Loco
+   already does is the most common mistake.
 3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
    call a model method, and render.
 
@@ -51,22 +51,15 @@ dual-write migrations. Change the schema, delete the local SQLite file, and
 migrate from scratch. Migrations still define the schema and still run
 automatically.
 
-The data model keeps `organizations`, `organization_memberships`, and `users`
-for the long term. Today the server bootstraps one default organization, one
-default user (`user1@example.com` / `12341234`), and an owner membership through
-the **Init** initializer. Init runs on every start, creates only missing
-records, and is a no-op on the second start. Every project belongs to the
-default organization; the default user owns it through membership. Do not add a
-`projects.user_id` column for this.
+The app is permanently a local, single-operator application. There are no
+`users`, `organizations`, `organization_memberships`, accounts, JWTs, cookies,
+sessions, login pages, or auth routes, and there is no future auth seam. Do not
+reintroduce them. Projects, folders, files, integrations, render configs, and
+metering rows are global to the one operator.
 
-- App data routes use `LocalUser` from `src/controllers/extractors.rs`. It
-  always resolves the default user and deliberately ignores JWTs and cookies.
-- Keep `/login`, `/logout`, `/api/auth/*`, the login page/controller, and the
-  JWT extractors intact. They are the future auth path; do not delete or
-  "clean them up."
-- `/` redirects to `/projects`; the app has no sign-in gate in this stage.
-- Read `docs/INIT.md` before changing startup, user/organization models, or
-  project ownership.
+- App data routes are unauthenticated by design.
+- Integrations are app-global: one row per `provider_key`.
+- `/` redirects to `/projects`; there is no sign-in gate.
 
 ## Project constraints
 
@@ -89,16 +82,32 @@ Add libraries with `./bin/importmap pin ...`; do not add a package manager.
 Every project owns exactly one root `Folder`, created by the project model, and
 each `File` row represents one stored blob (image, audio, or video). Files go
 through `ctx.storage` — Loco's Active Storage equivalent — never `std::fs`.
-Deleting a project removes its stored blobs. Keep `files`/`folders` separate
-from the existing `assets`/`asset_versions` tables. Read
+Deleting a project removes its stored blobs. The creative library
+(`characters`, `locations`, `images`, `audio_tracks`) stores `*_file_id`
+references into `files`; it never stores a path. Read
 `docs/MEDIA_FILES.md` before changing the schema, routes, or storage config.
 
+Library media lives under `Files/Library/{Characters,Locations,Images,Audio}/`.
 Rendered media lives in the shot version's folder:
 `Files/Shots/{shot.code}/v{version_number}/`. The shot version owns that folder
 (`folders.shot_version_id`), and `shot_version_outputs.file_id` links each
 output to its stored `File`. Rendering goes through the adapter layer in
 `src/render/`; read `docs/RENDER_ADAPTERS.md` before adding a renderer or
 changing the render worker.
+
+## Library and workflows
+
+The creative library is four dedicated tables — `characters`, `locations`,
+`images`, and `audio_tracks` — not a generic assets table. Scene pools
+(`scene_version_*`) select library records with aliases and overrides. Shot
+versions pin one scene version and own one `shot_version_workflows` row. Read
+`docs/WORKFLOW_SYNC.md` before changing prompt resolution, pool membership,
+workflow sync, or the render handoff.
+
+Prompt compilation lives in `src/render/workflow_compiler.rs`; it must stay
+pure and unit-tested. API-format workflow JSON is the execution source of truth;
+UI-format JSON is layout only. Never auto-convert UI JSON to API JSON, and never
+store a file path in a library table.
 
 ## Integrations
 
@@ -151,19 +160,17 @@ action, and skeleton; a Stimulus page controller fetches the same route's JSON
 and composes the content area.
 
 - Use `respond_to` with `Format(respond_to)`; no duplicate `/api` controller.
-- The JSON endpoint is the data boundary. Scope every query by the resolved
-  user; in local mode that is the default user from Init. Never put records in
-  the HTML response.
+- The JSON endpoint is the data boundary. Skyfilm has no ownership scope, so
+  every record is visible to the local operator. Never put records in the HTML
+  response.
 - Extend `lib/page_controller.js`; implement `contentHTML()` and escape every
   value. Use URL templates from data attributes, not `pathname()`.
 - Keep the Skyfilm adaptation: no client cache, no `poll()`, no JS-rendered
   chrome, no Turbo.
-- The working demo is `/projects`; app routes use `LocalUser`, so no login is
-  needed. The login page and `skyfilm_token` remain for future auth. Generated
-  ts-rs types live in `assets/static/javascript/types/`.
-- Every Shell-First page needs loading, empty, and error states; keep the
-  401/sign-in branch as the future auth fallback. Each page needs request and
-  e2e coverage.
+- The working demo is `/projects`; app routes are unauthenticated by design.
+  Generated ts-rs types live in `assets/static/javascript/types/`.
+- Every Shell-First page needs loading, empty, and error states. Each page
+  needs request and e2e coverage.
 
 ## Before you call it done
 

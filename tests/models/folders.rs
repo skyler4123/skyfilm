@@ -53,7 +53,7 @@ async fn every_project_gets_a_root_folder() {
             .iter()
             .map(|child| child.name.as_str())
             .collect::<Vec<_>>(),
-        vec!["Shots"]
+        vec!["Library", "Shots"]
     );
 }
 
@@ -179,7 +179,7 @@ async fn child_folders_form_a_breadcrumb_and_do_not_replace_the_root() {
             .iter()
             .map(|folder| folder.name.as_str())
             .collect::<Vec<_>>(),
-        vec!["Shots"]
+        vec!["Library", "Shots"]
     );
     assert_eq!(
         project

@@ -8,18 +8,18 @@ This document is the contract for `folders`, `files`, `src/models/folders.rs`,
 `src/models/files.rs`, `src/controllers/assets.rs`,
 `src/controllers/files.rs`, and the `storage` blocks in `config/*.yaml`.
 
-## Folder and File, not Assets
+## Folder and File, not Library records
 
-`folders` and `files` are deliberately separate from `assets` and
-`asset_versions`:
+`folders` and `files` are deliberately separate from the creative library:
 
-- **Asset** — a logical creative element (a character, prop, location, or other
-  reusable production asset) with versions and prompt metadata.
+- **Library record** — a dedicated `characters`, `locations`, `images`, or
+  `audio_tracks` row. It owns prompt/metadata and a nullable `*_file_id`.
 - **File** — one physical stored attachment: exactly one blob, one storage key,
-  one content type. It is not a logical asset and it is not versioned.
+  one content type. It is not a logical library record and it is not versioned.
 
-Do not merge these concerns. The Assets tables are untouched by this feature;
-linking an asset version to a stored `File` is future work.
+Do not merge these concerns. Library records link to `files`; they never store
+a path or duplicate a storage key. The old generic `assets` / `asset_versions`
+tables were removed before the first release.
 
 The Rust model is `files::Model`, so `std::fs::File` is never imported or
 shadowed. `File` is a safe name here.
@@ -31,6 +31,10 @@ projects 1 ─── 1 root folders 1 ─── * folders (parent_id) 1 ──�
                          │
                          ├── 1 Shots folder ─── * shot folders (shot_id)
                          │                       └── * version folders (shot_version_id)
+                         └── 1 Library folder ─── * Characters
+                                                 * Locations
+                                                 * Images
+                                                 * Audio
 ```
 
 ### `folders`
@@ -50,12 +54,14 @@ A project has exactly one root folder (`parent_id IS NULL`), enforced by a
 partial unique index on `project_id`. Child folders may repeat the project ID;
 the model rejects duplicate sibling names inside the same parent.
 
-Creating a project also creates the system `Shots` folder below the root.
-Creating a shot creates `Files/Shots/{shot.code}`. Creating a shot version
-creates `Files/Shots/{shot.code}/v{version_number}`. The version folder is the
-one that owns rendered media; it is linked by `shot_version_id`, while the shot
-folder is linked by `shot_id`. `Shots` is a reserved name and cannot be created
-as a user folder.
+Creating a project also creates the system `Shots` and `Library` folders below
+the root. `Library` has `Characters`, `Locations`, `Images`, and `Audio`
+subfolders for reusable media. Creating a shot creates
+`Files/Shots/{shot.code}`. Creating a shot version creates
+`Files/Shots/{shot.code}/v{version_number}`. The version folder is the one that
+owns rendered media; it is linked by `shot_version_id`, while the shot folder is
+linked by `shot_id`. `Shots` and `Library` are reserved names and cannot be
+created as user folders.
 
 ### `files`
 
@@ -118,9 +124,9 @@ rows remain.
 
 ## Project lifecycle
 
-- Creating a project inserts its root folder and the system `Shots` folder in
-  `Project`'s `after_save` hook. `Project::create_for_user` already runs inside
-  a transaction, so the project and folders commit together.
+- Creating a project inserts its root folder, the system `Shots` folder, and the
+  `Library` tree in `Project`'s `after_save` hook. `Project::create` already runs
+  inside a transaction, so the project and folders commit together.
 - Creating a shot inserts `Files/Shots/{shot.code}` in the shot's `after_save`
   hook. Creating a shot version inserts `.../v{version_number}` in the
   version's `after_save` hook. Both hooks use the same transaction as the
@@ -139,15 +145,15 @@ backfilling. A folder request for such a project returns 404.
 
 ## Pages and API
 
-All routes use the local default user and the same organization scoping as
-projects. A project or file outside the user's organizations returns 404.
+All routes are local and unauthenticated by design. Every project and file is
+visible to the single operator; a missing project or file returns 404.
 
 ### Assets pages
 
 | Route | Response |
 |---|---|
 | `GET /assets` | Shell-First project chooser |
-| `GET /assets.json` | `ProjectsResponse`, scoped to the current user |
+| `GET /assets.json` | `ProjectsResponse` for all projects |
 | `GET /projects/{project_uid}/assets` | Shell for the project root folder |
 | `GET /projects/{project_uid}/assets.json` | Root folder contents |
 | `GET /projects/{project_uid}/assets/{folder_uid}` | Shell for a nested folder |
@@ -257,7 +263,7 @@ Validation errors use the standard `ValidationErrors` envelope with field
 
 The request body limit is `100mb`, configured by the `limit_payload`
 middleware in each environment. The handler buffers files in memory; this is
-acceptable for the local single-user stage. Streaming large uploads is future
+acceptable for the local single-user app. Streaming large uploads is future
 work.
 
 ### Show a file
@@ -307,8 +313,8 @@ already deleted. The response is:
 - `image/svg+xml` is rejected because SVG is an active document and would be
   served inline from the app origin.
 - Content is served with `nosniff`, so an image cannot be interpreted as HTML.
-- Access is always checked through the folder, project, and organization
-  membership before storage is touched.
+- Access is always checked through the folder and project before storage is
+  touched.
 
 ## Tests
 
@@ -316,11 +322,11 @@ already deleted. The response is:
 `tests/requests/assets.rs`, and `tests/requests/files.rs` cover:
 
 - automatic root folder creation and the one-root invariant
-- nested folder creation, breadcrumbs, sibling-name uniqueness, and scoping
+- nested folder creation, breadcrumbs, sibling-name uniqueness, and project isolation
 - multi-file upload, image/video resolution metadata, and audio null metadata
 - upload, list, download, and delete for the staged PNG, JPEG, WebP, MP3,
   and MP4 samples
-- pagination, validation errors, and organization scoping
+- pagination and validation errors
 - project deletion removing metadata and blobs from nested folders
 - the automatic `Shots/{code}/v{n}` folder hierarchy
 - server-side filtering by media kind
@@ -335,8 +341,8 @@ folder and linked from `shot_version_outputs`.
 ## Future work
 
 - Folder rename, move, and delete.
-- Link `files` from `asset_versions` instead of duplicating storage metadata
-  there. Shot outputs already link through `shot_version_outputs.file_id`.
+- Character/location version chains. For now those records are living library
+  entries; completed shot versions keep their own compiled workflow snapshot.
 - Streaming uploads and downloads for large video files.
 - Duration metadata for audio and video.
 - Deduplication and quota accounting using `checksum` and `byte_size`.

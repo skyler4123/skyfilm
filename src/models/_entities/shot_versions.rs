@@ -36,12 +36,11 @@ pub struct Model {
     pub error_message: Option<String>,
     pub started_at: Option<DateTimeWithTimeZone>,
     pub completed_at: Option<DateTimeWithTimeZone>,
+    pub scene_version_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_many = "super::asset_versions_shot_versions_link::Entity")]
-    AssetVersionsShotVersionsLink,
     #[sea_orm(
         belongs_to = "super::camera_preset_versions::Entity",
         from = "Column::CameraPresetVersionId",
@@ -60,10 +59,28 @@ pub enum Relation {
         on_delete = "SetNull"
     )]
     PromptPresetVersions,
+    #[sea_orm(
+        belongs_to = "super::scene_versions::Entity",
+        from = "Column::SceneVersionId",
+        to = "super::scene_versions::Column::Id",
+        on_update = "NoAction",
+        on_delete = "SetNull"
+    )]
+    SceneVersions,
+    #[sea_orm(has_many = "super::shot_version_audio_tracks::Entity")]
+    ShotVersionAudioTracks,
+    #[sea_orm(has_many = "super::shot_version_characters::Entity")]
+    ShotVersionCharacters,
+    #[sea_orm(has_many = "super::shot_version_images::Entity")]
+    ShotVersionImages,
+    #[sea_orm(has_many = "super::shot_version_locations::Entity")]
+    ShotVersionLocations,
     #[sea_orm(has_many = "super::shot_version_outputs::Entity")]
     ShotVersionOutputs,
     #[sea_orm(has_many = "super::shot_version_outputs_shot_versions_link::Entity")]
     ShotVersionOutputsShotVersionsLink,
+    #[sea_orm(has_one = "super::shot_version_workflows::Entity")]
+    ShotVersionWorkflows,
     #[sea_orm(
         belongs_to = "super::shots::Entity",
         from = "Column::ShotId",
@@ -72,12 +89,6 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     Shots,
-}
-
-impl Related<super::asset_versions_shot_versions_link::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AssetVersionsShotVersionsLink.def()
-    }
 }
 
 impl Related<super::camera_preset_versions::Entity> for Entity {
@@ -98,6 +109,36 @@ impl Related<super::prompt_preset_versions::Entity> for Entity {
     }
 }
 
+impl Related<super::scene_versions::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SceneVersions.def()
+    }
+}
+
+impl Related<super::shot_version_audio_tracks::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ShotVersionAudioTracks.def()
+    }
+}
+
+impl Related<super::shot_version_characters::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ShotVersionCharacters.def()
+    }
+}
+
+impl Related<super::shot_version_images::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ShotVersionImages.def()
+    }
+}
+
+impl Related<super::shot_version_locations::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ShotVersionLocations.def()
+    }
+}
+
 impl Related<super::shot_version_outputs::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ShotVersionOutputs.def()
@@ -107,6 +148,12 @@ impl Related<super::shot_version_outputs::Entity> for Entity {
 impl Related<super::shot_version_outputs_shot_versions_link::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ShotVersionOutputsShotVersionsLink.def()
+    }
+}
+
+impl Related<super::shot_version_workflows::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ShotVersionWorkflows.def()
     }
 }
 

@@ -59,65 +59,11 @@ async fn link_tables_traverse_both_directions() {
     assert_eq!(linked_shots.len(), 1);
     assert_eq!(linked_shots[0].id, first_shot.id);
 
-    let asset = asset()
-        .for_project(&project)
-        .name("Mission patch")
-        .asset_type("prop")
-        .create(db)
-        .await
-        .expect("asset");
-    let second_shot = shot()
-        .for_project(&project)
-        .create(db)
-        .await
-        .expect("second shot");
-    assets_shots_link()
-        .for_asset(&asset)
-        .for_shot(&second_shot)
-        .cast_role("hero")
-        .notes("Worn on the flight suit")
-        .create(db)
-        .await
-        .expect("asset/shot link");
-
-    let shot_assets = second_shot.assets(db).await.expect("shot assets");
-    assert_eq!(shot_assets.len(), 1);
-    assert_eq!(shot_assets[0].id, asset.id);
-    let asset_shots = asset.shots(db).await.expect("asset shots");
-    assert_eq!(asset_shots.len(), 1);
-    assert_eq!(asset_shots[0].id, second_shot.id);
-
-    let asset_version = asset_version()
-        .for_asset(&asset)
-        .create(db)
-        .await
-        .expect("asset version");
     let first_version = shot_version()
         .for_shot(&first_shot)
         .create(db)
         .await
         .expect("shot version");
-    asset_versions_shot_versions_link()
-        .for_asset_version(&asset_version)
-        .for_shot_version(&first_version)
-        .slot_name("reference")
-        .create(db)
-        .await
-        .expect("asset version/shot version link");
-
-    let referenced_assets = first_version
-        .asset_versions(db)
-        .await
-        .expect("shot version assets");
-    assert_eq!(referenced_assets.len(), 1);
-    assert_eq!(referenced_assets[0].id, asset_version.id);
-    let linked_shot_versions = asset_version
-        .shot_versions(db)
-        .await
-        .expect("asset version shot versions");
-    assert_eq!(linked_shot_versions.len(), 1);
-    assert_eq!(linked_shot_versions[0].id, first_version.id);
-
     let output = shot_version_output()
         .for_shot_version(&first_version)
         .output_role("last_frame")
@@ -179,8 +125,5 @@ async fn duplicate_links_are_rejected() {
         .for_script_element(&element)
         .create(db)
         .await;
-    assert!(
-        duplicate.is_err(),
-        "a shot/script element pair may only be linked once"
-    );
+    assert!(duplicate.is_err(), "duplicate links must be rejected");
 }

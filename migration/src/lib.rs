@@ -2,8 +2,6 @@
 #![allow(clippy::wildcard_imports)]
 pub use sea_orm_migration::prelude::*;
 mod helpers;
-mod m20220101_000001_users;
-mod m20261202_000001_organizations;
 mod m20261202_000002_projects_and_scenes;
 mod m20261202_000003_assets_and_versions;
 mod m20261202_000004_script_elements;
@@ -18,14 +16,14 @@ mod m20261203_130755_folders;
 mod m20261203_130851_files;
 mod m20261205_000001_shot_version_folders;
 mod m20261206_152927_integrations;
+mod m20261208_000001_library_and_workflows;
+mod m20261208_000002_remove_generic_assets;
 pub struct Migrator;
 
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         vec![
-            Box::new(m20220101_000001_users::Migration),
-            Box::new(m20261202_000001_organizations::Migration),
             Box::new(m20261202_000002_projects_and_scenes::Migration),
             Box::new(m20261202_000003_assets_and_versions::Migration),
             Box::new(m20261202_000004_script_elements::Migration),
@@ -39,6 +37,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20261203_130851_files::Migration),
             Box::new(m20261205_000001_shot_version_folders::Migration),
             Box::new(m20261206_152927_integrations::Migration),
+            Box::new(m20261208_000001_library_and_workflows::Migration),
+            Box::new(m20261208_000002_remove_generic_assets::Migration),
             // inject-above (do not remove this comment)
         ]
     }

@@ -4,4 +4,4 @@ import type { ShotDashboardSummary } from "./ShotDashboardSummary";
 /**
  * One scene in the project dashboard.
  */
-export type SceneDashboardSummary = { uid: string, scene_number: number, slugline: string, summary: string | null, status: string, shots: Array<ShotDashboardSummary>, };
+export type SceneDashboardSummary = { uid: string, scene_number: number, slugline: string, summary: string | null, status: string, scene_version_uid: string | null, shots: Array<ShotDashboardSummary>, };

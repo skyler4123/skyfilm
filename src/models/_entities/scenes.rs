@@ -33,6 +33,8 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     Projects,
+    #[sea_orm(has_many = "super::scene_versions::Entity")]
+    SceneVersions,
     #[sea_orm(has_many = "super::script_elements::Entity")]
     ScriptElements,
     #[sea_orm(has_many = "super::shots::Entity")]
@@ -42,6 +44,12 @@ pub enum Relation {
 impl Related<super::projects::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Projects.def()
+    }
+}
+
+impl Related<super::scene_versions::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::SceneVersions.def()
     }
 }
 

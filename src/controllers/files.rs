@@ -3,18 +3,13 @@ use axum::http::header;
 use loco_rs::prelude::*;
 
 use crate::controllers::errors::model_error_response;
-use crate::controllers::extractors::LocalUser;
 use crate::dtos::common::MessageResponse;
 use crate::dtos::files::{FileEnvelope, FileSummary};
 use crate::models::files;
 
 #[debug_handler]
-async fn show(
-    LocalUser(user): LocalUser,
-    Path(uid): Path<Uuid>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
-    match files::Model::find_for_user(&ctx.db, uid, &user).await {
+async fn show(Path(uid): Path<Uuid>, State(ctx): State<AppContext>) -> Result<Response> {
+    match files::Model::find_by_uid(&ctx.db, uid).await {
         Ok(file) => format::json(FileEnvelope {
             file: FileSummary::from(&file),
         }),
@@ -24,12 +19,8 @@ async fn show(
 
 /// Serve the stored attachment bytes.
 #[debug_handler]
-async fn content(
-    LocalUser(user): LocalUser,
-    Path(uid): Path<Uuid>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
-    match files::Model::content_for_user(&ctx.db, &ctx.storage, uid, &user).await {
+async fn content(Path(uid): Path<Uuid>, State(ctx): State<AppContext>) -> Result<Response> {
+    match files::Model::content(&ctx.db, &ctx.storage, uid).await {
         Ok((file, bytes)) => {
             let disposition = content_disposition(&file.original_name);
             Ok(format::render()
@@ -44,12 +35,8 @@ async fn content(
 }
 
 #[debug_handler]
-async fn destroy(
-    LocalUser(user): LocalUser,
-    Path(uid): Path<Uuid>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
-    match files::Model::delete_for_user(&ctx.db, &ctx.storage, uid, &user).await {
+async fn destroy(Path(uid): Path<Uuid>, State(ctx): State<AppContext>) -> Result<Response> {
+    match files::Model::delete(&ctx.db, &ctx.storage, uid).await {
         Ok(()) => format::json(MessageResponse {
             message: "files-toast-deleted".to_string(),
         }),

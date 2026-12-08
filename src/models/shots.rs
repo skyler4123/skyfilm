@@ -164,6 +164,15 @@ impl Model {
         let version_number = latest
             .as_ref()
             .map_or(1, |version| version.version_number + 1);
+        let scene_version_id = match self.scene_id {
+            Some(scene_id) => super::scene_versions::Entity::find()
+                .filter(super::scene_versions::Column::SceneId.eq(scene_id))
+                .order_by_desc(super::scene_versions::Column::VersionNumber)
+                .one(&txn)
+                .await?
+                .map(|version| version.id),
+            None => latest.as_ref().and_then(|version| version.scene_version_id),
+        };
         let copy_prompt = latest.as_ref().is_some_and(|version| {
             version.adapter_key.as_deref() == Some(defaults.adapter_key.as_str())
         });
@@ -175,23 +184,24 @@ impl Model {
             script_snapshot,
             render_params_json,
         ) = match latest {
-            Some(version) => (
+            Some(ref version) => (
                 if copy_prompt {
                     version
                         .workflow_profile_key
+                        .clone()
                         .or_else(|| defaults.workflow_profile_key.clone())
                 } else {
                     defaults.workflow_profile_key.clone()
                 },
                 if copy_prompt {
-                    version.director_prompt
+                    version.director_prompt.clone()
                 } else {
                     defaults.director_prompt.clone()
                 },
-                version.compiled_prompt,
-                version.negative_prompt,
-                version.script_snapshot,
-                version.render_params_json,
+                version.compiled_prompt.clone(),
+                version.negative_prompt.clone(),
+                version.script_snapshot.clone(),
+                version.render_params_json.clone(),
             ),
             None => (
                 defaults.workflow_profile_key.clone(),
@@ -205,6 +215,7 @@ impl Model {
 
         let version = super::shot_versions::ActiveModel {
             shot_id: ActiveValue::Set(self.id),
+            scene_version_id: ActiveValue::Set(scene_version_id),
             version_number: ActiveValue::Set(version_number),
             adapter_key: ActiveValue::Set(Some(defaults.adapter_key.clone())),
             workflow_profile_key: ActiveValue::Set(workflow_profile_key),
@@ -219,6 +230,28 @@ impl Model {
         }
         .insert(&txn)
         .await?;
+
+        if let Some(latest) = &latest {
+            if let Some(workflow) = super::shot_version_workflows::Entity::find()
+                .filter(super::shot_version_workflows::Column::ShotVersionId.eq(latest.id))
+                .one(&txn)
+                .await?
+            {
+                super::shot_version_workflows::ActiveModel {
+                    shot_version_id: ActiveValue::Set(version.id),
+                    adapter_key: ActiveValue::Set(workflow.adapter_key),
+                    origin: ActiveValue::Set(workflow.origin),
+                    ui_workflow_json: ActiveValue::Set(workflow.ui_workflow_json),
+                    api_workflow_json: ActiveValue::Set(workflow.api_workflow_json),
+                    bindings_json: ActiveValue::Set(workflow.bindings_json),
+                    api_stale: ActiveValue::Set(workflow.api_stale),
+                    workflow_hash: ActiveValue::Set(workflow.workflow_hash),
+                    ..Default::default()
+                }
+                .insert(&txn)
+                .await?;
+            }
+        }
 
         txn.commit().await?;
         Ok(version)
@@ -264,21 +297,38 @@ impl Model {
             .collect::<Vec<_>>())
     }
 
-    /// Assets cast in this shot.
+    /// Characters cast in this shot.
     ///
     /// # Errors
     /// Returns a database error when the query fails.
-    pub async fn assets(&self, db: &DatabaseConnection) -> ModelResult<Vec<super::assets::Model>> {
-        let rows = super::assets_shots_link::Entity::find()
-            .filter(super::assets_shots_link::Column::ShotId.eq(self.id))
-            .order_by_asc(super::assets_shots_link::Column::AssetId)
-            .find_with_related(super::assets::Entity)
-            .all(db)
-            .await?;
-        Ok(rows
-            .into_iter()
-            .flat_map(|(_, assets)| assets)
-            .collect::<Vec<_>>())
+    pub async fn characters(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<super::characters::Model>> {
+        let mut characters = Vec::new();
+        for version in self.versions(db).await? {
+            for (binding, mut pool_rows) in super::shot_version_characters::Entity::find()
+                .filter(super::shot_version_characters::Column::ShotVersionId.eq(version.id))
+                .find_with_related(super::scene_version_characters::Entity)
+                .all(db)
+                .await?
+            {
+                let _ = binding;
+                let Some(pool_row) = pool_rows.pop() else {
+                    continue;
+                };
+                if let Some(character) =
+                    super::characters::Entity::find_by_id(pool_row.character_id)
+                        .one(db)
+                        .await?
+                {
+                    characters.push(character);
+                }
+            }
+        }
+        characters.sort_by_key(|character| character.id);
+        characters.dedup_by_key(|character| character.id);
+        Ok(characters)
     }
 }
 

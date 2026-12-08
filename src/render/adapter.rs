@@ -3,7 +3,20 @@ use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use loco_rs::app::AppContext;
 use loco_rs::Result;
+use serde_json::Value;
 use uuid::Uuid;
+
+use super::workflow_compiler::WorkflowBindings;
+
+/// One local asset that must be uploaded before the workflow can run.
+#[derive(Debug, Clone)]
+pub struct RenderAsset {
+    /// Matches a slot in `workflow.bindings`.
+    pub slot_key: String,
+    pub filename: String,
+    pub content_type: String,
+    pub bytes: Bytes,
+}
 
 /// Everything a renderer needs for one shot version.
 ///
@@ -16,13 +29,19 @@ pub struct RenderRequest {
     pub shot_version_uid: Uuid,
     pub shot_code: String,
     pub version_number: i64,
-    pub organization_id: Option<i64>,
     pub workflow_profile_key: Option<String>,
     pub director_prompt: Option<String>,
     pub compiled_prompt: Option<String>,
     pub negative_prompt: Option<String>,
-    pub render_params: serde_json::Value,
+    pub render_params: Value,
     pub config: RenderAdapterConfig,
+    /// A stored API-format workflow. When present, it replaces the bundled
+    /// profile workflow.
+    pub workflow: Option<Value>,
+    /// Slot/node paths for the stored workflow.
+    pub bindings: Option<WorkflowBindings>,
+    /// Local files to upload before submission.
+    pub assets: Vec<RenderAsset>,
 }
 
 /// The connection details and free-form tuning from `render_adapter_configs`.

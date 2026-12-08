@@ -8,7 +8,6 @@ use super::{fake_company, fake_json, Factory};
 /// Build a persisted render adapter config.
 #[derive(Clone, Default)]
 pub struct RenderAdapterConfigFactory {
-    organization_id: Option<i64>,
     project_id: Option<i64>,
     name: Option<String>,
     adapter_key: Option<String>,
@@ -18,15 +17,6 @@ pub struct RenderAdapterConfigFactory {
 }
 
 impl RenderAdapterConfigFactory {
-    #[must_use]
-    pub fn for_organization(
-        mut self,
-        organization: &skyfilm::models::organizations::Model,
-    ) -> Self {
-        self.organization_id = Some(organization.id);
-        self
-    }
-
     #[must_use]
     pub fn for_project(mut self, project: &skyfilm::models::projects::Model) -> Self {
         self.project_id = Some(project.id);
@@ -70,7 +60,6 @@ impl Factory for RenderAdapterConfigFactory {
 
     async fn create(self, db: &DatabaseConnection) -> ModelResult<Self::Model> {
         render_adapter_configs::ActiveModel {
-            organization_id: ActiveValue::Set(self.organization_id),
             project_id: ActiveValue::Set(self.project_id),
             name: ActiveValue::Set(
                 self.name
@@ -96,9 +85,7 @@ impl Factory for RenderAdapterConfigFactory {
 /// Build a persisted production event.
 #[derive(Clone, Default)]
 pub struct ProductionEventFactory {
-    organization_id: Option<i64>,
     project_id: Option<i64>,
-    user_id: Option<i64>,
     event_name: Option<String>,
     target_table: Option<String>,
     target_record_id: Option<i64>,
@@ -107,23 +94,8 @@ pub struct ProductionEventFactory {
 
 impl ProductionEventFactory {
     #[must_use]
-    pub fn for_organization(
-        mut self,
-        organization: &skyfilm::models::organizations::Model,
-    ) -> Self {
-        self.organization_id = Some(organization.id);
-        self
-    }
-
-    #[must_use]
     pub fn for_project(mut self, project: &skyfilm::models::projects::Model) -> Self {
         self.project_id = Some(project.id);
-        self
-    }
-
-    #[must_use]
-    pub fn for_user(mut self, user: &skyfilm::models::users::Model) -> Self {
-        self.user_id = Some(user.id);
         self
     }
 
@@ -152,9 +124,7 @@ impl Factory for ProductionEventFactory {
         };
 
         production_events::ActiveModel {
-            organization_id: ActiveValue::Set(self.organization_id),
             project_id: ActiveValue::Set(project_id),
-            user_id: ActiveValue::Set(self.user_id),
             event_name: ActiveValue::Set(
                 self.event_name
                     .unwrap_or_else(|| "shot.created".to_string()),
@@ -173,24 +143,14 @@ impl Factory for ProductionEventFactory {
 /// Build a persisted storage usage snapshot.
 #[derive(Clone, Default)]
 pub struct StorageUsageSnapshotFactory {
-    organization_id: Option<i64>,
     project_id: Option<i64>,
     total_bytes: Option<i64>,
-    asset_versions_bytes: Option<i64>,
+    library_bytes: Option<i64>,
     shot_version_outputs_bytes: Option<i64>,
     recorded_at: Option<DateTimeWithTimeZone>,
 }
 
 impl StorageUsageSnapshotFactory {
-    #[must_use]
-    pub fn for_organization(
-        mut self,
-        organization: &skyfilm::models::organizations::Model,
-    ) -> Self {
-        self.organization_id = Some(organization.id);
-        self
-    }
-
     #[must_use]
     pub fn for_project(mut self, project: &skyfilm::models::projects::Model) -> Self {
         self.project_id = Some(project.id);
@@ -216,10 +176,9 @@ impl Factory for StorageUsageSnapshotFactory {
 
     async fn create(self, db: &DatabaseConnection) -> ModelResult<Self::Model> {
         storage_usage_snapshots::ActiveModel {
-            organization_id: ActiveValue::Set(self.organization_id),
             project_id: ActiveValue::Set(self.project_id),
             total_bytes: ActiveValue::Set(self.total_bytes.unwrap_or(0)),
-            asset_versions_bytes: ActiveValue::Set(self.asset_versions_bytes.unwrap_or(0)),
+            library_bytes: ActiveValue::Set(self.library_bytes.unwrap_or(0)),
             shot_version_outputs_bytes: ActiveValue::Set(
                 self.shot_version_outputs_bytes.unwrap_or(0),
             ),
@@ -238,9 +197,7 @@ impl Factory for StorageUsageSnapshotFactory {
 /// Build a persisted action usage event.
 #[derive(Clone, Default)]
 pub struct ActionUsageEventFactory {
-    organization_id: Option<i64>,
     project_id: Option<i64>,
-    user_id: Option<i64>,
     action_key: Option<String>,
     quantity: Option<i64>,
     billable: Option<bool>,
@@ -251,23 +208,8 @@ pub struct ActionUsageEventFactory {
 
 impl ActionUsageEventFactory {
     #[must_use]
-    pub fn for_organization(
-        mut self,
-        organization: &skyfilm::models::organizations::Model,
-    ) -> Self {
-        self.organization_id = Some(organization.id);
-        self
-    }
-
-    #[must_use]
     pub fn for_project(mut self, project: &skyfilm::models::projects::Model) -> Self {
         self.project_id = Some(project.id);
-        self
-    }
-
-    #[must_use]
-    pub fn for_user(mut self, user: &skyfilm::models::users::Model) -> Self {
-        self.user_id = Some(user.id);
         self
     }
 
@@ -296,9 +238,7 @@ impl Factory for ActionUsageEventFactory {
 
     async fn create(self, db: &DatabaseConnection) -> ModelResult<Self::Model> {
         action_usage_events::ActiveModel {
-            organization_id: ActiveValue::Set(self.organization_id),
             project_id: ActiveValue::Set(self.project_id),
-            user_id: ActiveValue::Set(self.user_id),
             action_key: ActiveValue::Set(
                 self.action_key.unwrap_or_else(|| "render.shot".to_string()),
             ),

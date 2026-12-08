@@ -27,8 +27,6 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_many = "super::assets_shots_link::Entity")]
-    AssetsShotsLink,
     #[sea_orm(has_one = "super::folders::Entity")]
     Folders,
     #[sea_orm(
@@ -51,12 +49,6 @@ pub enum Relation {
     ShotVersions,
     #[sea_orm(has_many = "super::shots_script_elements_link::Entity")]
     ShotsScriptElementsLink,
-}
-
-impl Related<super::assets_shots_link::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AssetsShotsLink.def()
-    }
 }
 
 impl Related<super::folders::Entity> for Entity {

@@ -11,9 +11,11 @@ mod mock;
 mod sample;
 mod service;
 mod settings;
+pub mod workflow_compiler;
 
 pub use adapter::{
-    RenderAdapter, RenderAdapterConfig, RenderArtifact, RenderHandle, RenderProgress, RenderRequest,
+    RenderAdapter, RenderAdapterConfig, RenderArtifact, RenderAsset, RenderHandle, RenderProgress,
+    RenderRequest,
 };
 pub use service::{enqueue, process, wait_for_terminal};
 pub use settings::{MockSettings, NewVersionDefaults, RenderSettings};
@@ -66,4 +68,24 @@ pub fn default_prompt_for_profile(adapter_key: &str, profile: &str) -> Option<St
         "comfy_router" => comfy_router::default_prompt_for_profile(profile),
         _ => None,
     }
+}
+
+/// The bundled ComfyUI API workflow used to seed a new shot workflow.
+///
+/// # Errors
+/// Returns an error when the embedded sample is not valid JSON.
+pub fn comfyui_bundled_workflow() -> loco_rs::Result<serde_json::Value> {
+    comfyui::bundled_api_workflow()
+}
+
+/// The prompt/seed node in the bundled ComfyUI workflow.
+#[must_use]
+pub fn comfyui_bundled_prompt_node() -> &'static str {
+    comfyui::bundled_prompt_node()
+}
+
+/// The image nodes in the bundled ComfyUI workflow, in subject order.
+#[must_use]
+pub fn comfyui_bundled_image_nodes() -> Vec<&'static str> {
+    comfyui::bundled_image_nodes()
 }

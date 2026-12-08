@@ -16,7 +16,6 @@ impl MigrationTrait for Migration {
             &[
                 ("id", ColType::PkAuto),
                 ("uid", ColType::UuidUniq),
-                ("organization_id", ColType::BigIntegerNull),
                 ("project_id", ColType::BigIntegerNull),
                 ("name", ColType::String),
                 ("adapter_key", ColType::String),
@@ -26,15 +25,8 @@ impl MigrationTrait for Migration {
                 ("last_health_status", ColType::StringNull),
                 ("last_health_checked_at", ColType::TimestampWithTimeZoneNull),
             ],
-            &[("organizations?", ""), ("projects?", "")],
+            &[("projects?", "")],
         )
-        .await?;
-        m.create_index(index(
-            "idx_render_adapter_configs_organization_id",
-            "render_adapter_configs",
-            &["organization_id"],
-            false,
-        ))
         .await?;
         m.create_index(index(
             "idx_render_adapter_configs_project_id",
@@ -50,36 +42,20 @@ impl MigrationTrait for Migration {
             &[
                 ("id", ColType::PkAuto),
                 ("uid", ColType::UuidUniq),
-                ("organization_id", ColType::BigIntegerNull),
                 ("project_id", ColType::BigInteger),
-                ("user_id", ColType::BigIntegerNull),
                 ("event_name", ColType::String),
                 ("target_table", ColType::StringNull),
                 ("target_record_id", ColType::BigIntegerNull),
                 ("payload_json", ColType::JsonNull),
                 ("created_at", ColType::TimestampWithTimeZone),
             ],
-            &[("organizations?", ""), ("projects", ""), ("users?", "")],
+            &[("projects", "")],
         )
-        .await?;
-        m.create_index(index(
-            "idx_production_events_organization_id",
-            "production_events",
-            &["organization_id"],
-            false,
-        ))
         .await?;
         m.create_index(index(
             "idx_production_events_project_id",
             "production_events",
             &["project_id"],
-            false,
-        ))
-        .await?;
-        m.create_index(index(
-            "idx_production_events_user_id",
-            "production_events",
-            &["user_id"],
             false,
         ))
         .await?;
@@ -96,7 +72,6 @@ impl MigrationTrait for Migration {
             "storage_usage_snapshots",
             &[
                 ("id", ColType::PkAuto),
-                ("organization_id", ColType::BigIntegerNull),
                 ("project_id", ColType::BigIntegerNull),
                 ("total_bytes", ColType::BigIntegerWithDefault(0)),
                 ("asset_versions_bytes", ColType::BigIntegerWithDefault(0)),
@@ -106,15 +81,8 @@ impl MigrationTrait for Migration {
                 ),
                 ("recorded_at", ColType::TimestampWithTimeZone),
             ],
-            &[("organizations?", ""), ("projects?", "")],
+            &[("projects?", "")],
         )
-        .await?;
-        m.create_index(index(
-            "idx_storage_usage_snapshots_organization_id",
-            "storage_usage_snapshots",
-            &["organization_id"],
-            false,
-        ))
         .await?;
         m.create_index(index(
             "idx_storage_usage_snapshots_project_id",
@@ -137,9 +105,7 @@ impl MigrationTrait for Migration {
             &[
                 ("id", ColType::PkAuto),
                 ("uid", ColType::UuidUniq),
-                ("organization_id", ColType::BigIntegerNull),
                 ("project_id", ColType::BigIntegerNull),
-                ("user_id", ColType::BigIntegerNull),
                 ("action_key", ColType::String),
                 ("quantity", ColType::IntegerWithDefault(1)),
                 ("billable", ColType::BooleanWithDefault(false)),
@@ -147,27 +113,13 @@ impl MigrationTrait for Migration {
                 ("metadata_json", ColType::JsonNull),
                 ("occurred_at", ColType::TimestampWithTimeZone),
             ],
-            &[("organizations?", ""), ("projects?", ""), ("users?", "")],
+            &[("projects?", "")],
         )
-        .await?;
-        m.create_index(index(
-            "idx_action_usage_events_organization_id",
-            "action_usage_events",
-            &["organization_id"],
-            false,
-        ))
         .await?;
         m.create_index(index(
             "idx_action_usage_events_project_id",
             "action_usage_events",
             &["project_id"],
-            false,
-        ))
-        .await?;
-        m.create_index(index(
-            "idx_action_usage_events_user_id",
-            "action_usage_events",
-            &["user_id"],
             false,
         ))
         .await?;

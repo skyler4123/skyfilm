@@ -43,14 +43,12 @@ export default class extends BasePageController {
     foldersUrlTemplate: String,
     projectAssetsUrl: String,
     assetsUrl: String,
-    loginUrl: String,
   }
 
   connect() {
     this.currentFolder = null
     this.uploading = false
     this.dragDepth = 0
-    this.unauthorized = false
     super.connect()
   }
 
@@ -61,23 +59,7 @@ export default class extends BasePageController {
   }
 
   renderContent() {
-    this.unauthorized = false
     super.renderContent()
-  }
-
-  renderError(error) {
-    if (error instanceof ApiError && error.status === 401) {
-      this.unauthorized = true
-      this.pageData = null
-      this.currentFolder = null
-      this.updateActions()
-      this.contentTarget.innerHTML = this.signInHTML()
-      return
-    }
-
-    this.pageData = null
-    this.currentFolder = null
-    super.renderError(error)
   }
 
   afterRender() {
@@ -256,17 +238,6 @@ export default class extends BasePageController {
       </div>`
   }
 
-  signInHTML() {
-    return `
-      <div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center" data-testid="assets-sign-in">
-        <h2 class="text-lg font-bold text-foreground">${escapeHtml(t("assets-sign-in-title"))}</h2>
-        <p class="mt-1 max-w-md text-sm text-muted-foreground">${escapeHtml(t("assets-sign-in-body"))}</p>
-        <a href="${escapeHtml(this.loginUrlValue)}" class="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="assets-sign-in-link">
-          ${escapeHtml(t("assets-sign-in-action"))}
-        </a>
-      </div>`
-  }
-
   updateActions() {
     const ready = Boolean(this.currentFolder) && !this.uploading
     if (this.hasNewFolderButtonTarget) this.newFolderButtonTarget.disabled = !ready
@@ -309,10 +280,6 @@ export default class extends BasePageController {
       await this.load(1)
     } catch (error) {
       if (error.name === "AbortError") return
-      if (error instanceof ApiError && error.status === 401) {
-        await this.load(this.page ?? 1)
-        return
-      }
       showToast(t("assets-toast-upload-error"), "danger")
     } finally {
       this.uploading = false
@@ -348,11 +315,6 @@ export default class extends BasePageController {
       if (error.name === "AbortError") return
       if (error instanceof ApiError && error.status === 422) {
         this.showFolderErrors(error.payload?.errors ?? [])
-        return
-      }
-      if (error instanceof ApiError && error.status === 401) {
-        this.closeFolderDialog()
-        await this.load(this.page ?? 1)
         return
       }
       this.showFolderErrors([{ field: "base", code: "save_failed" }])

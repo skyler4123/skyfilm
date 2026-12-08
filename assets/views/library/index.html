@@ -1,0 +1,99 @@
+{% extends "layouts/app.html" %}
+
+{% block page %}
+<div
+  class="mx-auto flex max-w-7xl flex-col gap-6"
+  data-controller="library--index"
+  data-library--index-json-url-value="{{ json_url }}"
+  data-library--index-characters-url-value="{{ characters_url }}"
+  data-library--index-locations-url-value="{{ locations_url }}"
+  data-library--index-images-url-value="{{ images_url }}"
+  data-library--index-audio-tracks-url-value="{{ audio_tracks_url }}"
+  data-library--index-uploads-url-template-value="{{ uploads_url_template }}"
+  data-testid="library-page"
+>
+  <header class="flex flex-col gap-4">
+    <nav class="flex items-center gap-2 text-sm" aria-label="Breadcrumb">
+      <a href="/projects/{{ project_uid }}" class="inline-flex cursor-pointer items-center gap-1 text-primary underline-offset-4 hover:text-primary/80 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
+        <span>{{ t(key="library-back", lang=locale) }}</span>
+      </a>
+    </nav>
+    <div class="flex flex-col gap-1">
+      <h1 class="text-3xl font-bold text-foreground">{{ t(key="library-title", lang=locale) }}</h1>
+      <p class="max-w-2xl text-sm text-muted-foreground">{{ t(key="library-subtitle", lang=locale) }}</p>
+    </div>
+  </header>
+
+  <div
+    id="library-content"
+    class="flex flex-col gap-6"
+    data-library--index-target="content"
+    aria-busy="true"
+    data-testid="library-content"
+  >
+    <span class="sr-only">{{ t(key="library-loading", lang=locale) }}</span>
+    <div class="rounded-xl border border-line bg-card p-6 shadow-sm">
+      <div class="h-8 w-1/3 animate-pulse rounded bg-muted"></div>
+      <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="h-40 animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-40 animate-pulse rounded-lg bg-muted"></div>
+        <div class="h-40 animate-pulse rounded-lg bg-muted"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="client-i18n">
+{
+  "common-error": {{ t(key="common-error", lang=locale) | json_encode() | safe }},
+  "common-retry": {{ t(key="common-retry", lang=locale) | json_encode() | safe }},
+  "library-empty-title": {{ t(key="library-empty-title", lang=locale) | json_encode() | safe }},
+  "library-empty-body": {{ t(key="library-empty-body", lang=locale) | json_encode() | safe }},
+  "library-tab-characters": {{ t(key="library-tab-characters", lang=locale) | json_encode() | safe }},
+  "library-tab-locations": {{ t(key="library-tab-locations", lang=locale) | json_encode() | safe }},
+  "library-tab-images": {{ t(key="library-tab-images", lang=locale) | json_encode() | safe }},
+  "library-tab-audio": {{ t(key="library-tab-audio", lang=locale) | json_encode() | safe }},
+  "library-add": {{ t(key="library-add", lang=locale) | json_encode() | safe }},
+  "library-edit": {{ t(key="library-edit", lang=locale) | json_encode() | safe }},
+  "library-delete": {{ t(key="library-delete", lang=locale) | json_encode() | safe }},
+  "library-save": {{ t(key="library-save", lang=locale) | json_encode() | safe }},
+  "library-saving": {{ t(key="library-saving", lang=locale) | json_encode() | safe }},
+  "library-cancel": {{ t(key="library-cancel", lang=locale) | json_encode() | safe }},
+  "library-name": {{ t(key="library-name", lang=locale) | json_encode() | safe }},
+  "library-slug": {{ t(key="library-slug", lang=locale) | json_encode() | safe }},
+  "library-prompt": {{ t(key="library-prompt", lang=locale) | json_encode() | safe }},
+  "library-voice-notes": {{ t(key="library-voice-notes", lang=locale) | json_encode() | safe }},
+  "library-lighting-notes": {{ t(key="library-lighting-notes", lang=locale) | json_encode() | safe }},
+  "library-transcript": {{ t(key="library-transcript", lang=locale) | json_encode() | safe }},
+  "library-prompt-hint": {{ t(key="library-prompt-hint", lang=locale) | json_encode() | safe }},
+  "library-reference-image": {{ t(key="library-reference-image", lang=locale) | json_encode() | safe }},
+  "library-ambience-audio": {{ t(key="library-ambience-audio", lang=locale) | json_encode() | safe }},
+  "library-file": {{ t(key="library-file", lang=locale) | json_encode() | safe }},
+  "library-no-file": {{ t(key="library-no-file", lang=locale) | json_encode() | safe }},
+  "library-upload": {{ t(key="library-upload", lang=locale) | json_encode() | safe }},
+  "library-uploading": {{ t(key="library-uploading", lang=locale) | json_encode() | safe }},
+  "library-usage": {{ t(key="library-usage", lang=locale) | json_encode() | safe }},
+  "library-scene-pools": {{ t(key="library-scene-pools", lang=locale) | json_encode() | safe }},
+  "library-shot-bindings": {{ t(key="library-shot-bindings", lang=locale) | json_encode() | safe }},
+  "library-confirm-delete": {{ t(key="library-confirm-delete", lang=locale) | json_encode() | safe }},
+  "library-toast-character-created": {{ t(key="library-toast-character-created", lang=locale) | json_encode() | safe }},
+  "library-toast-character-updated": {{ t(key="library-toast-character-updated", lang=locale) | json_encode() | safe }},
+  "library-toast-character-deleted": {{ t(key="library-toast-character-deleted", lang=locale) | json_encode() | safe }},
+  "library-toast-location-created": {{ t(key="library-toast-location-created", lang=locale) | json_encode() | safe }},
+  "library-toast-location-updated": {{ t(key="library-toast-location-updated", lang=locale) | json_encode() | safe }},
+  "library-toast-location-deleted": {{ t(key="library-toast-location-deleted", lang=locale) | json_encode() | safe }},
+  "library-toast-image-created": {{ t(key="library-toast-image-created", lang=locale) | json_encode() | safe }},
+  "library-toast-image-updated": {{ t(key="library-toast-image-updated", lang=locale) | json_encode() | safe }},
+  "library-toast-image-deleted": {{ t(key="library-toast-image-deleted", lang=locale) | json_encode() | safe }},
+  "library-toast-audio-created": {{ t(key="library-toast-audio-created", lang=locale) | json_encode() | safe }},
+  "library-toast-audio-updated": {{ t(key="library-toast-audio-updated", lang=locale) | json_encode() | safe }},
+  "library-toast-audio-deleted": {{ t(key="library-toast-audio-deleted", lang=locale) | json_encode() | safe }},
+  "library-toast-uploaded": {{ t(key="library-toast-uploaded", lang=locale) | json_encode() | safe }},
+  "library-errors-generic": {{ t(key="library-errors-generic", lang=locale) | json_encode() | safe }},
+  "library-errors-in_use": {{ t(key="library-errors-in_use", lang=locale) | json_encode() | safe }}
+}
+</script>
+{% endblock %}

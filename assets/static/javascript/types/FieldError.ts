@@ -3,4 +3,4 @@
 /**
  * One field-level validation error. The client maps `code` to Fluent copy.
  */
-export type FieldError = { field: string, code: string, };
+export type FieldError = { field: string, code: string, message?: string | null, };

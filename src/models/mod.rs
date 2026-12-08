@@ -42,29 +42,51 @@ pub(crate) fn field_error(field: &str, code: &str) -> ModelError {
     );
     ModelError::Validation(ModelValidationErrors { errors })
 }
+
+/// Build a validation error with a human-readable detail message.
+pub(crate) fn field_error_with_message(field: &str, code: &str, message: &str) -> ModelError {
+    let mut errors = std::collections::BTreeMap::new();
+    errors.insert(
+        field.to_string(),
+        vec![ValidationError {
+            code: code.to_string(),
+            message: Some(message.to_string()),
+            params: std::collections::HashMap::new(),
+        }],
+    );
+    ModelError::Validation(ModelValidationErrors { errors })
+}
 pub mod action_usage_events;
-pub mod asset_versions;
-pub mod asset_versions_shot_versions_link;
-pub mod assets;
-pub mod assets_shots_link;
+pub mod audio_tracks;
 pub mod camera_preset_versions;
 pub mod camera_presets;
+pub mod characters;
 pub mod files;
 pub mod folders;
+pub mod images;
 pub mod integrations;
-pub mod organization_memberships;
-pub mod organizations;
+pub mod library;
+pub mod locations;
 pub mod production_events;
 pub mod projects;
 pub mod prompt_preset_versions;
 pub mod prompt_presets;
 pub mod render_adapter_configs;
+pub mod scene_version_audio_tracks;
+pub mod scene_version_characters;
+pub mod scene_version_images;
+pub mod scene_version_locations;
+pub mod scene_versions;
 pub mod scenes;
 pub mod script_elements;
+pub mod shot_version_audio_tracks;
+pub mod shot_version_characters;
+pub mod shot_version_images;
+pub mod shot_version_locations;
 pub mod shot_version_outputs;
 pub mod shot_version_outputs_shot_versions_link;
+pub mod shot_version_workflows;
 pub mod shot_versions;
 pub mod shots;
 pub mod shots_script_elements_link;
 pub mod storage_usage_snapshots;
-pub mod users;

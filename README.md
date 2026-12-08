@@ -6,27 +6,14 @@ video editor and not a single-purpose AI generator. It is the production hub
 that connects the written script, reusable creative assets, camera and prompt
 direction, shot iterations, and rendered outputs.
 
-## Current stage: local, single-user
+## Local, single-user
 
-Skyfilm is built first for one creator working locally on their own machine:
-free to use, fast to iterate, and focused on validating the end-to-end
-production workflow before taking on external infrastructure or monetization.
+Skyfilm is built for one creator working locally on their own machine. This is
+not a temporary mode: there are no accounts, users, organizations, or
+authentication. Every project, asset, integration, and render belongs to the
+single local operator.
 
-### Default organization and user (Init)
-
-On every server start, an idempotent initializer ensures the app has:
-
-- a default organization, `Skyfilm Studio` (slug `skyfilm-studio`)
-- a default user, `user1@example.com` / `12341234`
-- an `owner` membership linking the two
-
-If the records already exist, Init leaves them alone. Every project is created
-in the default organization, and the app acts as the default user. Open
-`/projects` directly; no login is required. See
-[`docs/INIT.md`](docs/INIT.md) for the full contract.
-
-The login page and JWT API remain at `/login` and `/api/auth/*` for future auth
-work, but they are not part of the current app path.
+Open `/projects` directly; no seed or login is required.
 
 ### Pre-release data policy
 
@@ -35,11 +22,12 @@ SQLite file and restart after schema changes. Do not add backfills or
 compatibility migrations until the first release. Migrations still define the
 schema and still run automatically.
 
-## Long-term vision: orchestration platform
+## Long-term vision: a local production hub
 
-If the product gains traction, Skyfilm can grow into a broader orchestration
-platform that coordinates multiple rendering engines, supports teams and
-organizations, tracks file storage usage, and meters billable service actions.
+Skyfilm stays a local, single-operator app. The long-term work is deeper
+production tooling — script breakdown, reusable assets, shot iteration, render
+orchestration, and output organization — not accounts, teams, billing, or
+multi-tenant infrastructure.
 
 ## Scope boundary: no final editing
 
@@ -50,12 +38,11 @@ tool to assemble the final cut.
 ## Stack: local-first, single-user
 
 Skyfilm is built with [Loco](https://loco.rs) on Rust, with Tera server-side
-rendering, native import maps and Stimulus for the frontend, and SQLite. The
-repository started from Loco's SaaS starter, so it includes a `User` model and
-JWT authentication; the login feature is kept for future auth but is not on the
-current app path.
+rendering, native import maps and Stimulus for the frontend, and SQLite. It has
+no accounts or authentication layer; every row belongs to the one local
+operator.
 
-The current local stage determines the stack:
+The local single-user design determines the stack:
 
 - **Database: SQLite only.** The app compiles Loco with `db-sqlite` and
   SeaORM with `sqlx-sqlite`. Do not add `db-postgres` or a Postgres service.
@@ -67,8 +54,8 @@ The current local stage determines the stack:
   there is no `npm install`, bundler, or `node_modules`.
 - **CI matches local.** Tests run against the SQLite database from
   `config/test.yaml`; the workflow has no service containers.
-- **Production** still requires `DATABASE_URL`, but it must be a `sqlite://`
-  file URI, not a Postgres URI.
+- **Production** still requires `DATABASE_URL` (a `sqlite://` file URI) and
+  `HOST`; there is no Postgres option.
 
 ## Quick Start
 
@@ -158,7 +145,6 @@ To run only the web server, use `cargo loco start -b 0.0.0.0` (matching
 | `bin/build-css` | minified production build |
 | `DESIGN.md` | design-system policy for translating mockups |
 | `SHELL_FIRST.md` | HTML shell + JSON page contract for dynamic pages |
-| `docs/INIT.md` | default organization/user bootstrap and local-access contract |
 | `mockups/` | design-team mockups and intake notes; never served or scanned |
 | `assets/views/design/kitchen_sink.html` | canonical snippet catalog at `/design` |
 | `assets/views/projects/index.html` | Shell-First projects demo at `/projects` |
@@ -259,10 +245,9 @@ the content area.
 The working demo is `/projects`:
 
 - `GET /projects` — Tera shell, project card skeleton, no records
-- `GET /projects.json` — local-user, organization-scoped cards and counts; accepts `status`, `q`, and `sort`
+- `GET /projects.json` — project cards and counts; accepts `status`, `q`, and `sort`
 - `GET/PATCH/DELETE /projects/{uid}.json` — show, update, delete
 - `POST /projects.json` — create
-- `/login` / `/logout` — HttpOnly JWT cookie
 
 `respond_to` is enabled in every config, and the `Format` extractor picks the
 HTML or JSON branch in one handler. The base page controller is
@@ -271,12 +256,11 @@ HTML or JSON branch in one handler. The base page controller is
 `assets/static/javascript/types/`.
 
 There is no client cache, `poll()`, JS-rendered chrome, or Turbo. The shell is
-public; the JSON endpoint is the data boundary and scopes every query to the
-resolved user. In the current local stage that user comes from Init, so open
-`/projects` directly; no seed or login is needed. The login page remains at
-`/login` with `user1@example.com` / `12341234` for exercising the future auth
-path. Read [`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file layout,
-i18n dictionary, and definition of done.
+public; the JSON endpoint is the data boundary. Skyfilm has no accounts or
+ownership scopes, so every project is visible to the local operator. Open
+`/projects` directly; no seed or login is needed. Read
+[`SHELL_FIRST.md`](SHELL_FIRST.md) for the contract, file layout, i18n
+dictionary, and definition of done.
 
 ### Project dashboard
 
@@ -300,8 +284,34 @@ patching.
   enqueue a render; the browser form waits briefly for the local Mock renderer
   before redirecting
 
-The renderer select currently offers `Mock` only. Rendered files are shown
-inline as video, image, and audio, with a download link.
+The renderer select offers `Mock`, `ComfyUI Cloud`, and `Comfy Router`.
+Rendered files are shown inline as video, image, and audio, with a download
+link.
+
+### Library, scene pools, and shot workflows
+
+The project library stores reusable `characters`, `locations`, `images`, and
+`audio_tracks`. A scene version pins a pool of those records with aliases and
+overrides; a shot version owns one workflow artifact with optional UI and API
+ComfyUI JSON.
+
+- `GET /projects/{uid}/library` — Shell-First creative library
+- `GET /projects/{uid}/library.json` — characters, locations, images, audio
+- `POST /projects/{uid}/library/{characters|locations|images|audio_tracks}` —
+  create a library record
+- `PATCH/DELETE /projects/{uid}/library/{kind}/{uid}` — update or remove
+- `GET /projects/{uid}/scenes/{scene_uid}/versions/{version_uid}` — scene pool
+- `POST /projects/{uid}/scenes/{scene_uid}/versions/{version_uid}/spawn` —
+  create new shot versions from the pool
+- `GET /projects/{uid}/shots/{shot_uid}/versions/{version_uid}/workflow` —
+  Shell-First ComfyUI handoff
+- `GET .../workflow/export?format=ui|api` — download workflow JSON
+- `POST .../workflow/sync` — store UI JSON, API JSON, and bindings
+- `POST .../workflow/seed` — copy the bundled or scene workflow template
+- `POST .../workflow/promote` — save a shot workflow as the scene template
+
+Read [`docs/WORKFLOW_SYNC.md`](docs/WORKFLOW_SYNC.md) before changing prompt
+resolution, workflow sync, or the render handoff.
 
 ### Integrations
 
@@ -342,8 +352,9 @@ pixel resolution.
 - `DELETE /files/{uid}` — metadata and blob
 
 The Assets page supports the Upload button and drag-and-drop. Deleting a
-project removes its folder tree, files, and stored blobs. These tables are
-separate from the existing `assets` / `asset_versions` model. Read
+project removes its folder tree, files, and stored blobs. Library records
+(`characters`, `locations`, `images`, `audio_tracks`) reference these files by
+id and live under `Files/Library/`. Read
 [`docs/MEDIA_FILES.md`](docs/MEDIA_FILES.md) for the schema, storage layout,
 limits, validation rules, and curl examples using `sample/`.
 
@@ -572,9 +583,9 @@ E2E_HEADED=1 ./bin/test-e2e -- --nocapture
 | `bin/test-e2e` | preflight and `cargo test --features e2e --test system` |
 
 The harness boots the Loco app in-process, serves its router on an ephemeral
-`127.0.0.1` port, and keeps the real `AppContext`. Future tests can seed users
-and assert database or mailer state while the browser drives the UI. It does
-not spawn `cargo loco start`, which would be slower and hide the app context.
+`127.0.0.1` port, and keeps the real `AppContext`. Tests can insert records and
+assert database state while the browser drives the UI. It does not spawn
+`cargo loco start`, which would be slower and hide the app context.
 
 Chrome for Testing is pinned in `bin/setup-e2e` and cached in CI. Update
 `CHROME_VERSION` there to upgrade; the CI cache key hashes that script, so it

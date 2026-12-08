@@ -14,7 +14,7 @@ pub struct Model {
     pub uid: Uuid,
     pub project_id: i64,
     pub scene_id: i64,
-    pub character_asset_id: Option<i64>,
+    pub character_id: Option<i64>,
     pub element_type: String,
     #[sea_orm(column_type = "Text")]
     pub content: String,
@@ -24,13 +24,13 @@ pub struct Model {
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(
-        belongs_to = "super::assets::Entity",
-        from = "Column::CharacterAssetId",
-        to = "super::assets::Column::Id",
+        belongs_to = "super::characters::Entity",
+        from = "Column::CharacterId",
+        to = "super::characters::Column::Id",
         on_update = "NoAction",
         on_delete = "SetNull"
     )]
-    Assets,
+    Characters,
     #[sea_orm(
         belongs_to = "super::projects::Entity",
         from = "Column::ProjectId",
@@ -51,9 +51,9 @@ pub enum Relation {
     ShotsScriptElementsLink,
 }
 
-impl Related<super::assets::Entity> for Entity {
+impl Related<super::characters::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::Assets.def()
+        Relation::Characters.def()
     }
 }
 

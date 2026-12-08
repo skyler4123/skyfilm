@@ -28,20 +28,6 @@ impl Model {
         model.ok_or(ModelError::EntityNotFound)
     }
 
-    /// The organization this config is scoped to, when set.
-    ///
-    /// # Errors
-    /// Returns a database error when the query fails.
-    pub async fn organization(
-        &self,
-        db: &DatabaseConnection,
-    ) -> ModelResult<Option<super::organizations::Model>> {
-        Ok(self
-            .find_related(super::organizations::Entity)
-            .one(db)
-            .await?)
-    }
-
     /// The project this config is scoped to, when set.
     ///
     /// # Errors

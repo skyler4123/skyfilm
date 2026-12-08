@@ -1,6 +1,5 @@
 import BasePageController from "lib/page_controller.js"
 
-import { ApiError } from "lib/api.js"
 import { escapeHtml } from "lib/html.js"
 import { t } from "lib/i18n.js"
 
@@ -59,28 +58,11 @@ export default class extends BasePageController {
     versionUrlTemplate: String,
     versionRenderUrlTemplate: String,
     assetsUrlTemplate: String,
-    loginUrl: String,
     showError: Boolean,
   }
 
   connect() {
-    this.unauthorized = false
     super.connect()
-  }
-
-  renderContent() {
-    this.unauthorized = false
-    super.renderContent()
-  }
-
-  renderError(error) {
-    if (error instanceof ApiError && error.status === 401) {
-      this.unauthorized = true
-      this.contentTarget.innerHTML = this.signInHTML()
-      return
-    }
-
-    super.renderError(error)
   }
 
   // The page URL is the record URL; the shell only carries this template, so
@@ -152,6 +134,9 @@ export default class extends BasePageController {
             <p class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">${escapeHtml(t("project-dashboard-scenes"))}</p>
             <p class="text-lg font-black tabular-nums text-foreground">${sceneCount}</p>
           </div>
+          <a href="${escapeHtml(this.libraryUrl())}" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="project-library">
+            ${escapeHtml(t("library-title"))}
+          </a>
           <a href="${escapeHtml(this.assetsUrl())}" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="project-assets">
             ${escapeHtml(t("projects-assets"))}
           </a>
@@ -240,9 +225,16 @@ export default class extends BasePageController {
     return `
       <article id="scene-${uid}" class="flex flex-col gap-4 rounded-xl border border-line bg-card p-4 shadow-sm sm:p-6" data-testid="project-scene">
         <header class="flex flex-col gap-2 border-b border-line pb-4">
-          <span class="inline-flex w-fit items-center rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
-            ${escapeHtml(t("project-dashboard-scene"))} ${Number(scene.scene_number)}
-          </span>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex w-fit items-center rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+              ${escapeHtml(t("project-dashboard-scene"))} ${Number(scene.scene_number)}
+            </span>
+            ${
+              scene.scene_version_uid
+                ? `<a href="${escapeHtml(this.sceneVersionUrl(scene))}" class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="scene-assets">${escapeHtml(t("project-dashboard-scene-assets"))}</a>`
+                : ""
+            }
+          </div>
           <h3 class="text-lg font-bold text-foreground">${escapeHtml(scene.slugline)}</h3>
           ${summary}
         </header>
@@ -301,18 +293,23 @@ export default class extends BasePageController {
             ${this.versionStatusBadge(version.status)}
           </div>
 
-          ${
-            editable
-              ? `<form method="post" action="${escapeHtml(this.versionRenderUrl(shot.uid, version.uid))}">
-                  <button type="submit" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="version-render">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
-                    </svg>
-                    <span>${escapeHtml(t("project-dashboard-render"))}</span>
-                  </button>
-                </form>`
-              : ""
-          }
+          <div class="flex flex-wrap items-center gap-2">
+            ${
+              editable
+                ? `<form method="post" action="${escapeHtml(this.versionRenderUrl(shot.uid, version.uid))}">
+                    <button type="submit" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="version-render">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+                      </svg>
+                      <span>${escapeHtml(t("project-dashboard-render"))}</span>
+                    </button>
+                  </form>`
+                : ""
+            }
+            <a href="${escapeHtml(this.workflowUrl(shot.uid, version.uid))}" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="version-workflow">
+              ${escapeHtml(t("project-dashboard-workflow"))}
+            </a>
+          </div>
         </header>
 
         ${inProgress ? this.progressHTML(version.progress) : ""}
@@ -505,21 +502,22 @@ export default class extends BasePageController {
     return this.expand(this.assetsUrlTemplateValue, { uid: this.pageData.project.uid })
   }
 
+  libraryUrl() {
+    return `/projects/${encodeURIComponent(this.pageData.project.uid)}/library`
+  }
+
+  sceneVersionUrl(scene) {
+    return `/projects/${encodeURIComponent(this.pageData.project.uid)}/scenes/${encodeURIComponent(scene.uid)}/versions/${encodeURIComponent(scene.scene_version_uid)}`
+  }
+
+  workflowUrl(shotUid, versionUid) {
+    return `/projects/${encodeURIComponent(this.pageData.project.uid)}/shots/${encodeURIComponent(shotUid)}/versions/${encodeURIComponent(versionUid)}/workflow`
+  }
+
   expand(template, values) {
     return Object.entries(values).reduce(
       (url, [key, value]) => url.replace(`{${key}}`, encodeURIComponent(value)),
       template,
     )
-  }
-
-  signInHTML() {
-    return `
-      <div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center" data-testid="project-sign-in">
-        <h2 class="text-lg font-bold text-foreground">${escapeHtml(t("projects-sign-in-title"))}</h2>
-        <p class="mt-1 max-w-md text-sm text-muted-foreground">${escapeHtml(t("projects-sign-in-body"))}</p>
-        <a href="${escapeHtml(this.loginUrlValue)}" class="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="project-sign-in-link">
-          ${escapeHtml(t("projects-sign-in-action"))}
-        </a>
-      </div>`
   }
 }

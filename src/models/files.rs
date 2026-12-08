@@ -58,31 +58,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Find a file the user can see through its folder's project organization.
-    ///
-    /// # Errors
-    /// Returns `ModelError::EntityNotFound` when the file does not exist or
-    /// its project is outside the user's organizations.
-    pub async fn find_for_user(
-        db: &DatabaseConnection,
-        uid: Uuid,
-        user: &super::users::Model,
-    ) -> ModelResult<Self> {
-        let file = Self::find_by_uid(db, uid).await?;
-        let folder = super::folders::Entity::find_by_id(file.folder_id)
-            .one(db)
-            .await?
-            .ok_or(ModelError::EntityNotFound)?;
-        let project = super::projects::Entity::find_by_id(folder.project_id)
-            .one(db)
-            .await?
-            .ok_or(ModelError::EntityNotFound)?;
-
-        // Resolving the project for the user is the authorization check.
-        super::projects::Model::find_for_user(db, project.uid, user).await?;
-        Ok(file)
-    }
-
     /// A page of files in one folder, newest first.
     ///
     /// Pass `kind` as `image`, `audio`, or `video` to filter the folder's
@@ -225,18 +200,17 @@ impl Model {
         }
     }
 
-    /// Load a file the user can see together with its stored bytes.
+    /// Load a file together with its stored bytes.
     ///
     /// # Errors
     /// Returns `EntityNotFound` when the file or its blob is missing, or a
     /// storage/database error.
-    pub async fn content_for_user(
+    pub async fn content(
         db: &DatabaseConnection,
         storage: &Storage,
         uid: Uuid,
-        user: &super::users::Model,
     ) -> ModelResult<(Self, Vec<u8>)> {
-        let file = Self::find_for_user(db, uid, user).await?;
+        let file = Self::find_by_uid(db, uid).await?;
         let path = Path::new(&file.storage_key);
 
         if !storage.exists(path).await.map_err(ModelError::wrap)? {
@@ -250,18 +224,13 @@ impl Model {
         Ok((file, bytes))
     }
 
-    /// Delete a file the user can see, including its stored blob.
+    /// Delete a file, including its stored blob.
     ///
     /// # Errors
-    /// Returns `EntityNotFound` for an invisible file, or a storage/database
+    /// Returns `EntityNotFound` for a missing file, or a storage/database
     /// error. A missing blob is treated as already deleted.
-    pub async fn delete_for_user(
-        db: &DatabaseConnection,
-        storage: &Storage,
-        uid: Uuid,
-        user: &super::users::Model,
-    ) -> ModelResult<()> {
-        let file = Self::find_for_user(db, uid, user).await?;
+    pub async fn delete(db: &DatabaseConnection, storage: &Storage, uid: Uuid) -> ModelResult<()> {
+        let file = Self::find_by_uid(db, uid).await?;
         storage
             .delete(Path::new(&file.storage_key))
             .await

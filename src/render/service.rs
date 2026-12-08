@@ -1,17 +1,22 @@
 use std::path::Path;
 use std::time::Duration;
 
+use bytes::Bytes;
 use chrono::{Duration as ChronoDuration, Utc};
 use loco_rs::prelude::*;
 use loco_rs::storage::Storage;
 use sea_orm::sea_query::Expr;
+use serde_json::Value;
 
 use crate::models::{
     files, folders, projects, render_adapter_configs, shot_version_outputs, shot_versions,
 };
-use crate::render::adapter::{RenderAdapterConfig, RenderHandle, RenderProgress, RenderRequest};
+use crate::render::adapter::{
+    RenderAdapterConfig, RenderAsset, RenderHandle, RenderProgress, RenderRequest,
+};
 use crate::render::adapter_for;
 use crate::render::settings::RenderSettings;
+use crate::render::workflow_compiler::{self, WorkflowBindings};
 use crate::workers::render::{RenderWorker, RenderWorkerArgs};
 
 /// Validate and queue one shot version for rendering.
@@ -144,6 +149,11 @@ pub async fn process(ctx: &AppContext, shot_version_id: i64) -> Result<()> {
     let shot = version.shot(&ctx.db).await?;
     let project = shot.project(&ctx.db).await?;
     let folder = folders::Model::ensure_for_shot_version(&ctx.db, &version).await?;
+    if let Some(scene_version) = version.scene_version(&ctx.db).await? {
+        scene_version
+            .ensure_shot_bindings(&ctx.db, &version)
+            .await?;
+    }
     let settings = RenderSettings::from_context(ctx)?;
     let key = adapter_key(&version, &settings);
     let Some(adapter) = adapter_for(&key) else {
@@ -157,18 +167,28 @@ pub async fn process(ctx: &AppContext, shot_version_id: i64) -> Result<()> {
     };
 
     let config = resolve_adapter_config(&ctx.db, &project, &key).await?;
+    let (workflow, bindings, assets) = match prepare_workflow(ctx, &version, &key).await {
+        Ok(prepared) => prepared,
+        Err(error) => {
+            mark_failed(&ctx.db, version.id, error.to_string()).await?;
+            return Ok(());
+        }
+    };
+    let compiled_prompt = compile_shot_prompt(ctx, &version).await?;
     let request = RenderRequest {
         shot_version_id: version.id,
         shot_version_uid: version.uid,
         shot_code: shot.code.clone(),
         version_number: version.version_number,
-        organization_id: project.organization_id,
         workflow_profile_key: version.workflow_profile_key.clone(),
         director_prompt: version.director_prompt.clone(),
-        compiled_prompt: version.compiled_prompt.clone(),
+        compiled_prompt,
         negative_prompt: version.negative_prompt.clone(),
         render_params: version.render_params_json.clone().unwrap_or_default(),
         config,
+        workflow,
+        bindings,
+        assets,
     };
 
     tracing::info!(
@@ -296,6 +316,165 @@ pub async fn process(ctx: &AppContext, shot_version_id: i64) -> Result<()> {
     Ok(())
 }
 
+async fn prepare_workflow(
+    ctx: &AppContext,
+    version: &shot_versions::Model,
+    adapter_key: &str,
+) -> Result<(Option<Value>, Option<WorkflowBindings>, Vec<RenderAsset>)> {
+    if adapter_key != "comfyui" {
+        return Ok((None, None, Vec::new()));
+    }
+    let Some(workflow) = version.workflow(&ctx.db).await? else {
+        return Ok((None, None, Vec::new()));
+    };
+    let Some(api) = workflow.api_workflow_json.clone() else {
+        return Err(Error::string(
+            "this shot has a workflow without executable API JSON; export API JSON from ComfyUI",
+        ));
+    };
+    if workflow.api_stale {
+        return Err(Error::string(
+            "this shot's API workflow is stale; export API JSON from ComfyUI and sync it",
+        ));
+    }
+    let bindings = match workflow.bindings_json.as_ref() {
+        Some(value) => WorkflowBindings::parse(value)
+            .map_err(|error| Error::string(&format!("invalid workflow bindings: {error}")))?,
+        None => WorkflowBindings::default(),
+    };
+    let errors = workflow_compiler::validate_bindings(&api, &bindings);
+    if !errors.is_empty() {
+        return Err(Error::string(&format!(
+            "workflow bindings are broken: {}",
+            errors.join("; ")
+        )));
+    }
+    let assets = load_render_assets(ctx, version, &bindings).await?;
+    for (slot_name, slot) in &bindings.slots {
+        if matches!(slot.kind.as_str(), "image" | "audio")
+            && !assets.iter().any(|asset| asset.slot_key == *slot_name)
+        {
+            return Err(Error::string(&format!(
+                "workflow slot '{slot_name}' has no bound {} asset",
+                slot.kind
+            )));
+        }
+    }
+    Ok((Some(api), Some(bindings), assets))
+}
+
+async fn load_render_assets(
+    ctx: &AppContext,
+    version: &shot_versions::Model,
+    bindings: &WorkflowBindings,
+) -> Result<Vec<RenderAsset>> {
+    let mut assets = Vec::new();
+    for binding in version.character_bindings(&ctx.db).await? {
+        if let Some(slot) = bindings.slots.get(&binding.binding.slot_key) {
+            if slot.kind == "image" {
+                let file_id = binding.character.ref_file_id;
+                if let Some(asset) =
+                    load_asset(ctx, &binding.binding.slot_key, file_id, "image").await?
+                {
+                    assets.push(asset);
+                }
+            }
+        }
+    }
+    for binding in version.image_bindings(&ctx.db).await? {
+        if let Some(slot) = bindings.slots.get(&binding.binding.slot_key) {
+            if slot.kind == "image" {
+                if let Some(asset) = load_asset(
+                    ctx,
+                    &binding.binding.slot_key,
+                    binding.image.file_id,
+                    "image",
+                )
+                .await?
+                {
+                    assets.push(asset);
+                }
+            }
+        }
+    }
+    for binding in version.audio_bindings(&ctx.db).await? {
+        if let Some(slot) = bindings.slots.get(&binding.binding.slot_key) {
+            if slot.kind == "audio" {
+                if let Some(asset) = load_asset(
+                    ctx,
+                    &binding.binding.slot_key,
+                    binding.track.file_id,
+                    "audio",
+                )
+                .await?
+                {
+                    assets.push(asset);
+                }
+            }
+        }
+    }
+    Ok(assets)
+}
+
+async fn load_asset(
+    ctx: &AppContext,
+    slot_key: &str,
+    file_id: Option<i64>,
+    expected_kind: &str,
+) -> Result<Option<RenderAsset>> {
+    let Some(file_id) = file_id else {
+        return Ok(None);
+    };
+    let file = files::Entity::find_by_id(file_id)
+        .one(&ctx.db)
+        .await?
+        .ok_or_else(|| Error::string(&format!("asset for slot '{slot_key}' is missing")))?;
+    if file.kind != expected_kind {
+        return Err(Error::string(&format!(
+            "asset for slot '{slot_key}' is {}, expected {expected_kind}",
+            file.kind
+        )));
+    }
+    let path = Path::new(&file.storage_key);
+    let bytes: Vec<u8> =
+        ctx.storage.download(path).await.map_err(|error| {
+            Error::string(&format!("could not read asset '{slot_key}': {error}"))
+        })?;
+    let prefix = slot_key.replace('.', "_");
+    Ok(Some(RenderAsset {
+        slot_key: slot_key.to_string(),
+        filename: format!("{prefix}-{}", file.original_name),
+        content_type: file.content_type,
+        bytes: Bytes::from(bytes),
+    }))
+}
+
+async fn compile_shot_prompt(
+    ctx: &AppContext,
+    version: &shot_versions::Model,
+) -> Result<Option<String>> {
+    let Some(scene_version) = version.scene_version(&ctx.db).await? else {
+        return Ok(version.compiled_prompt.clone());
+    };
+    let characters = version.character_bindings(&ctx.db).await?;
+    let locations = version.location_bindings(&ctx.db).await?;
+    let compiled = workflow_compiler::compile_prompt(
+        &scene_version.shared_prompt,
+        &characters,
+        &locations,
+        version.director_prompt.as_deref(),
+    );
+    if compiled.trim().is_empty() {
+        return Ok(version.compiled_prompt.clone());
+    }
+    if version.compiled_prompt.as_deref() != Some(compiled.as_str()) {
+        let mut active = version.clone().into_active_model();
+        active.compiled_prompt = ActiveValue::Set(Some(compiled.clone()));
+        active.update(&ctx.db).await?;
+    }
+    Ok(Some(compiled))
+}
+
 fn adapter_key(version: &shot_versions::Model, settings: &RenderSettings) -> String {
     version
         .adapter_key
@@ -367,19 +546,13 @@ async fn resolve_adapter_config(
         .all(db)
         .await?;
 
-    let organization_id = project.organization_id;
     let chosen = rows.into_iter().min_by_key(|row| {
         if row.project_id == Some(project.id) {
             0
-        } else if row.project_id.is_none()
-            && organization_id.is_some()
-            && row.organization_id == organization_id
-        {
+        } else if row.project_id.is_none() {
             1
-        } else if row.project_id.is_none() && row.organization_id.is_none() {
-            2
         } else {
-            3
+            2
         }
     });
 

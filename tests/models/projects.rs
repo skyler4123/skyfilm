@@ -14,9 +14,7 @@ async fn can_create_project_and_scenes() {
         .expect("Failed to boot test application");
     let db = &boot.app_context.db;
 
-    let organization = organization().create(db).await.expect("organization");
     let project = project()
-        .for_organization(&organization)
         .name("Apollo")
         .status("active")
         .create(db)
@@ -25,29 +23,10 @@ async fn can_create_project_and_scenes() {
 
     assert!(!project.uid.is_nil());
     assert_eq!(project.name, "Apollo");
-    assert_eq!(project.organization_id, Some(organization.id));
     assert_eq!(project.status, "active");
     assert_eq!(project.default_fps, 24);
     assert_eq!(project.default_width, 1920);
     assert_eq!(project.default_height, 1080);
-
-    assert_eq!(
-        project
-            .organization(db)
-            .await
-            .expect("organization should load")
-            .expect("project is scoped to an organization")
-            .id,
-        organization.id
-    );
-    assert_eq!(
-        organization
-            .projects(db)
-            .await
-            .expect("projects should load")
-            .len(),
-        1
-    );
 
     let created_scenes = create_list(
         scene()

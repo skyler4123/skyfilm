@@ -138,16 +138,15 @@ The worker looks for an enabled `render_adapter_configs` row with that
 `adapter_key` and picks the most specific scope:
 
 1. project-specific (`project_id` matches)
-2. organization-specific (`project_id` null, `organization_id` matches)
-3. global (`project_id` and `organization_id` null)
+2. global (`project_id` null)
 
 `endpoint_url` and `config_json` are passed to the adapter. A missing config row
 is valid; the Mock adapter falls back to `settings.render.mock`.
 
 Adapter configs are read, not managed, by this feature. They stay separate
-from the organization account connection in `integrations`, which owns the
-provider endpoint and credentials. The ComfyUI adapter resolves its API key
-from the enabled `comfyui` integration and merges it with the matching
+from the app-global connection in `integrations`, which owns the provider
+endpoint and credentials. The ComfyUI adapter resolves its API key from the
+enabled `comfyui` integration and merges it with the matching
 `render_adapter_configs` tuning. See `docs/INTEGRATIONS.md`.
 
 ## Mock adapter
@@ -160,9 +159,9 @@ from the enabled `comfyui` integration and merges it with the matching
   `sample/audio/sample.mp3`.
 - The sample bytes are embedded with `include_bytes!`, so the mock works even
   when the repository's `sample/` folder is not next to a deployed binary.
-- `config_json: { "delay_ms": 1000, "fail": true }` on a project- or
-  organization-scoped `render_adapter_configs` row overrides the delay and
-  forces a failure for the tests.
+- `config_json: { "delay_ms": 1000, "fail": true }` on a project-scoped or
+  global `render_adapter_configs` row overrides the delay and forces a failure
+  for the tests.
 
 Defaults live in each `config/<env>.yaml`:
 
@@ -213,9 +212,8 @@ prepaid balance; it does not need a Comfy Cloud subscription.
 
 `ComfyUiAdapter` submits an API-format workflow to a ComfyUI Cloud connection:
 
-- Credentials come from the enabled `comfyui` integration for the project's
-  organization. The adapter never reads `.env` at runtime and never logs the
-  API key.
+- Credentials come from the enabled `comfyui` integration. The adapter never
+  reads `.env` at runtime and never logs the API key.
 - `endpoint_url` on the matching `render_adapter_configs` row wins; otherwise
   the integration endpoint is used, then the provider default.
 - The built-in profile `vidu_q2_r2v` bundles the workflow and its two reference
@@ -229,6 +227,13 @@ prepaid balance; it does not need a Comfy Cloud subscription.
   following the signed storage URL without sending the API key to that host.
 - Optional `render_params_json` keys override the workflow's `model`, `audio`,
   `duration`, `seed`, `aspect_ratio`, `resolution`, and `movement_amplitude`.
+- If the shot version owns a `shot_version_workflows` row with executable API
+  JSON, that workflow replaces the bundled profile. The adapter uploads each
+  bound `RenderAsset`, patches the slot inputs declared in `bindings_json`,
+  applies the managed prompt/seed, and preserves every other node. A stale or
+  missing API workflow fails the render with an actionable message.
+- The bundled profile remains the fallback for versions that have no stored
+  workflow. See `docs/WORKFLOW_SYNC.md` for the round-trip contract.
 
 ComfyUI Cloud API rendering requires a paid subscription. A free-tier API key
 passes the `/api/user` health check but `POST /api/prompt` returns `403` with
@@ -255,7 +260,7 @@ they opt in, and both Comfy adapters still require a saved `comfyui` integration
 `shot_version` includes status, progress, external job id, error message,
 folder reference, and outputs with their linked files. The render endpoint
 rejects an unsupported adapter, an in-progress version, and a completed version
-with a 422 field error. Routes use `LocalUser` like every other app route.
+with a 422 field error. Routes are local and unauthenticated by design.
 
 The project dashboard posts its Render form to the same route. A browser request
 (`Accept: text/html`) gets a `303` back to `/projects/{uid}` and waits up to
@@ -296,8 +301,8 @@ required for the backend feature.
   samples, status mapping, output extraction, and provider errors.
 - `tests/models/shots.rs` covers renderer defaults and prompt copying when a
   new version switches renderers.
-- `tests/requests/shot_versions.rs` covers trigger, status/show, scoping,
-  unsupported adapters, and in-progress/completed rejection.
+- `tests/requests/shot_versions.rs` covers trigger, status/show, missing
+  records, unsupported adapters, and in-progress/completed rejection.
 - `tests/requests/assets.rs` covers the folder JSON `kind` filter.
 
 ## Adding a real adapter
@@ -305,8 +310,8 @@ required for the backend feature.
 1. Implement `RenderAdapter` in `src/render/<name>.rs`; use the ComfyUI adapter
    as the reference for a networked implementation.
 2. Add it to `adapter_for` and `supported_keys` in `src/render/mod.rs`.
-3. Resolve credentials from the organization's `integrations` row. Do not add
-   a second credential store.
+3. Resolve credentials from the `integrations` row. Do not add a second
+   credential store.
 4. Store endpoint and free-form tuning in `render_adapter_configs.config_json`.
 5. Make `fetch` download result bytes and return them as `RenderArtifact`s;
    the worker stores them with the same `files` path.

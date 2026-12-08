@@ -50,15 +50,15 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// The asset cast as the character for this element, when present.
+    /// The character cast for this element, when present.
     ///
     /// # Errors
     /// Returns a database error when the query fails.
-    pub async fn character_asset(
+    pub async fn character(
         &self,
         db: &DatabaseConnection,
-    ) -> ModelResult<Option<super::assets::Model>> {
-        Ok(self.find_related(super::assets::Entity).one(db).await?)
+    ) -> ModelResult<Option<super::characters::Model>> {
+        Ok(self.find_related(super::characters::Entity).one(db).await?)
     }
 
     /// Shots that adapt this script element.

@@ -207,24 +207,164 @@ impl Model {
             .await?)
     }
 
-    /// Asset versions referenced by this shot version.
+    /// The scene version this shot version pins, when assigned.
     ///
     /// # Errors
     /// Returns a database error when the query fails.
-    pub async fn asset_versions(
+    pub async fn scene_version(
         &self,
         db: &DatabaseConnection,
-    ) -> ModelResult<Vec<super::asset_versions::Model>> {
-        let rows = super::asset_versions_shot_versions_link::Entity::find()
-            .filter(super::asset_versions_shot_versions_link::Column::ShotVersionId.eq(self.id))
-            .order_by_asc(super::asset_versions_shot_versions_link::Column::AssetVersionId)
-            .find_with_related(super::asset_versions::Entity)
+    ) -> ModelResult<Option<super::scene_versions::Model>> {
+        Ok(self
+            .find_related(super::scene_versions::Entity)
+            .one(db)
+            .await?)
+    }
+
+    /// The workflow artifact for this shot version, when created.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn workflow(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Option<super::shot_version_workflows::Model>> {
+        Ok(super::shot_version_workflows::Entity::find()
+            .filter(super::shot_version_workflows::Column::ShotVersionId.eq(self.id))
+            .one(db)
+            .await?)
+    }
+
+    /// Characters bound to this shot version, with their pool membership.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn character_bindings(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<ShotCharacterBinding>> {
+        let rows = super::shot_version_characters::Entity::find()
+            .filter(super::shot_version_characters::Column::ShotVersionId.eq(self.id))
+            .order_by_asc(super::shot_version_characters::Column::SortOrder)
+            .order_by_asc(super::shot_version_characters::Column::Id)
+            .find_with_related(super::scene_version_characters::Entity)
             .all(db)
             .await?;
-        Ok(rows
-            .into_iter()
-            .flat_map(|(_, versions)| versions)
-            .collect::<Vec<_>>())
+        let mut bindings = Vec::new();
+        for (binding, mut pool_rows) in rows {
+            if let Some(pool) = pool_rows.pop() {
+                if let Some(character) = super::characters::Entity::find_by_id(pool.character_id)
+                    .one(db)
+                    .await?
+                {
+                    bindings.push(ShotCharacterBinding {
+                        binding,
+                        pool,
+                        character,
+                    });
+                }
+            }
+        }
+        Ok(bindings)
+    }
+
+    /// Locations bound to this shot version, with their pool membership.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn location_bindings(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<ShotLocationBinding>> {
+        let rows = super::shot_version_locations::Entity::find()
+            .filter(super::shot_version_locations::Column::ShotVersionId.eq(self.id))
+            .order_by_asc(super::shot_version_locations::Column::SortOrder)
+            .order_by_asc(super::shot_version_locations::Column::Id)
+            .find_with_related(super::scene_version_locations::Entity)
+            .all(db)
+            .await?;
+        let mut bindings = Vec::new();
+        for (binding, mut pool_rows) in rows {
+            if let Some(pool) = pool_rows.pop() {
+                if let Some(location) = super::locations::Entity::find_by_id(pool.location_id)
+                    .one(db)
+                    .await?
+                {
+                    bindings.push(ShotLocationBinding {
+                        binding,
+                        pool,
+                        location,
+                    });
+                }
+            }
+        }
+        Ok(bindings)
+    }
+
+    /// Images bound to this shot version, with their pool membership.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn image_bindings(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<ShotImageBinding>> {
+        let rows = super::shot_version_images::Entity::find()
+            .filter(super::shot_version_images::Column::ShotVersionId.eq(self.id))
+            .order_by_asc(super::shot_version_images::Column::SortOrder)
+            .order_by_asc(super::shot_version_images::Column::Id)
+            .find_with_related(super::scene_version_images::Entity)
+            .all(db)
+            .await?;
+        let mut bindings = Vec::new();
+        for (binding, mut pool_rows) in rows {
+            if let Some(pool) = pool_rows.pop() {
+                if let Some(image) = super::images::Entity::find_by_id(pool.image_id)
+                    .one(db)
+                    .await?
+                {
+                    bindings.push(ShotImageBinding {
+                        binding,
+                        pool,
+                        image,
+                    });
+                }
+            }
+        }
+        Ok(bindings)
+    }
+
+    /// Audio tracks bound to this shot version, with their pool membership.
+    ///
+    /// # Errors
+    /// Returns a database error when the query fails.
+    pub async fn audio_bindings(
+        &self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<Vec<ShotAudioBinding>> {
+        let rows = super::shot_version_audio_tracks::Entity::find()
+            .filter(super::shot_version_audio_tracks::Column::ShotVersionId.eq(self.id))
+            .order_by_asc(super::shot_version_audio_tracks::Column::SortOrder)
+            .order_by_asc(super::shot_version_audio_tracks::Column::Id)
+            .find_with_related(super::scene_version_audio_tracks::Entity)
+            .all(db)
+            .await?;
+        let mut bindings = Vec::new();
+        for (binding, mut pool_rows) in rows {
+            if let Some(pool) = pool_rows.pop() {
+                if let Some(track) = super::audio_tracks::Entity::find_by_id(pool.audio_track_id)
+                    .one(db)
+                    .await?
+                {
+                    bindings.push(ShotAudioBinding {
+                        binding,
+                        pool,
+                        track,
+                    });
+                }
+            }
+        }
+        Ok(bindings)
     }
 
     /// Earlier outputs referenced by this shot version, e.g. continuity frames.
@@ -250,6 +390,34 @@ impl Model {
             .flat_map(|(_, outputs)| outputs)
             .collect::<Vec<_>>())
     }
+}
+
+/// A shot character binding plus the scene pool row and character it selects.
+pub struct ShotCharacterBinding {
+    pub binding: super::shot_version_characters::Model,
+    pub pool: super::scene_version_characters::Model,
+    pub character: super::characters::Model,
+}
+
+/// A shot location binding plus the scene pool row and location it selects.
+pub struct ShotLocationBinding {
+    pub binding: super::shot_version_locations::Model,
+    pub pool: super::scene_version_locations::Model,
+    pub location: super::locations::Model,
+}
+
+/// A shot image binding plus the scene pool row and image it selects.
+pub struct ShotImageBinding {
+    pub binding: super::shot_version_images::Model,
+    pub pool: super::scene_version_images::Model,
+    pub image: super::images::Model,
+}
+
+/// A shot audio binding plus the scene pool row and track it selects.
+pub struct ShotAudioBinding {
+    pub binding: super::shot_version_audio_tracks::Model,
+    pub pool: super::scene_version_audio_tracks::Model,
+    pub track: super::audio_tracks::Model,
 }
 
 impl ActiveModel {}
