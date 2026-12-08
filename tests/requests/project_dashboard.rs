@@ -94,7 +94,7 @@ async fn project_dashboard_shell_has_no_records_and_json_is_scoped() {
         assert_eq!(res.status_code(), 200);
         let body: ProjectEnvelope = serde_json::from_str(&res.text()).expect("dashboard JSON");
         assert_eq!(body.project.name, "Hidden Apollo");
-        assert_eq!(body.renderer_keys, vec!["mock"]);
+        assert_eq!(body.renderer_keys, vec!["mock", "comfyui", "comfy_router"]);
         assert!(!body.has_active_render);
         assert_eq!(body.scenes.len(), 1);
         assert_eq!(body.scenes[0].scene_number, 1);
@@ -220,7 +220,7 @@ async fn scene_version_and_prompt_forms_redirect_and_persist() {
             ))
             .form(&serde_json::json!({
                 "director_prompt": "Should not save.",
-                "adapter_key": "comfyui",
+                "adapter_key": "unknown",
             }))
             .await;
         assert_eq!(res.status_code(), 303);

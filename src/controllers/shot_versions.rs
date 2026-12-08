@@ -20,7 +20,10 @@ async fn create_version(
 ) -> Result<Response> {
     let project = projects::Model::find_for_user(&ctx.db, project_uid, &user).await?;
     let shot = shots::Model::find_in_project(&ctx.db, project.id, shot_uid).await?;
-    let version = shot.create_next_version(&ctx.db).await?;
+    let defaults = render::RenderSettings::from_context(&ctx)?.new_version_defaults();
+    let version = shot
+        .create_next_version_with_defaults(&ctx.db, &defaults)
+        .await?;
 
     format::redirect(&format!(
         "/projects/{}#version-{}",
@@ -93,10 +96,11 @@ async fn render(
 
     if wants_html {
         // The dashboard is server-rendered as a Shell-First page on reload. A
-        // short wait lets the local Mock render finish before that reload, so
-        // the artist sees its files immediately. If it times out, the page
-        // still shows the in-progress version.
-        let _ = render::wait_for_terminal(&ctx, version.id, Duration::from_secs(10)).await?;
+        // short wait lets a quick render finish before that reload, so the
+        // artist sees its files immediately. If it times out, the page still
+        // shows the in-progress version and the worker keeps running.
+        let wait_ms = render::RenderSettings::from_context(&ctx)?.wait_for_terminal_ms;
+        let _ = render::wait_for_terminal(&ctx, version.id, Duration::from_millis(wait_ms)).await?;
         return format::redirect(&format!(
             "/projects/{}#version-{}",
             project.uid, version.uid

@@ -5,7 +5,8 @@ seam between the app and an external renderer such as a cloud ComfyUI
 deployment, Vast.ai, or a local service. The first adapter is **Mock**: it
 behaves like a remote renderer but returns the committed sample media, so the
 whole job, polling, storage, and output flow works in development and tests
-without a GPU or a network dependency.
+without a GPU or a network dependency. The second adapter is **ComfyUI Cloud**:
+it runs an API-format workflow on the configured ComfyUI integration.
 
 This document is the contract for `src/render/`, `src/workers/render.rs`,
 `src/controllers/shot_versions.rs`, and the render columns on `shot_versions`.
@@ -145,9 +146,9 @@ is valid; the Mock adapter falls back to `settings.render.mock`.
 
 Adapter configs are read, not managed, by this feature. They stay separate
 from the organization account connection in `integrations`, which owns the
-provider endpoint and credentials. A future ComfyUI adapter will resolve its
-credentials from the enabled `comfyui` integration and merge them with the
-matching `render_adapter_configs` tuning. See `docs/INTEGRATIONS.md`.
+provider endpoint and credentials. The ComfyUI adapter resolves its API key
+from the enabled `comfyui` integration and merges it with the matching
+`render_adapter_configs` tuning. See `docs/INTEGRATIONS.md`.
 
 ## Mock adapter
 
@@ -168,16 +169,81 @@ Defaults live in each `config/<env>.yaml`:
 ```yaml
 settings:
   render:
-    default_adapter: mock
-    poll_interval_ms: 250
+    default_adapter: comfy_router
+    default_workflow_profile: wan2_7_r2v
+    poll_interval_ms: 5000
     timeout_ms: 600000
+    wait_for_terminal_ms: 180000
     mock:
       delay_ms: 2000
       fail: false
 ```
 
-`config/test.yaml` sets the delay and poll interval to `0` so
-`ForegroundBlocking` worker tests complete immediately.
+`config/test.yaml` uses the Mock adapter and sets the delay and poll interval to
+`0` so `ForegroundBlocking` worker tests complete immediately and the default
+test suite never calls a network provider. `wait_for_terminal_ms` is how long a
+browser render form waits for a terminal state before redirecting; the worker
+keeps running after that. Router renders can take about a minute, so development
+waits three minutes.
+
+## Comfy Router adapter
+
+`ComfyRouterAdapter` is the credit-backed path and the development default. It
+uses Comfy Router at `https://api.comfy.org` and draws on the workspace's
+prepaid balance; it does not need a Comfy Cloud subscription.
+
+- Credentials are the same `comfyui` integration API key. The integration
+  endpoint is **not** used for Router; `endpoint_url` on a matching
+  `render_adapter_configs` row can override the Router base URL.
+- The bundled profile `wan2_7_r2v` uses the same two reference images and prompt
+  from `sample/comfyui/vidu_q2_r2v/`, rendered with
+  `wan/wan2.7-r2v` reference-to-video.
+- The sample prompt is rewritten from Vidu's `@a`/`@b` subject markers to Wan's
+  `character1`/`character2` syntax.
+- `submit` posts the reference images inline as base64 data URLs to
+  `/v2/models/wan/wan2.7-r2v/requests` and stores the Router `request_id`.
+- `poll` reads the request status URL; `fetch` collects the result and downloads
+  the signed `output.video_url`.
+- `render_params_json` may override `duration` (2–10 seconds), `resolution`
+  (`720P`/`1080P`), `ratio`, `seed`, and `prompt_extend`.
+- Failures such as `402 insufficient_credits`, rate limits, and content-policy
+  rejections are recorded on the shot version with the provider's message.
+
+## ComfyUI Cloud adapter
+
+`ComfyUiAdapter` submits an API-format workflow to a ComfyUI Cloud connection:
+
+- Credentials come from the enabled `comfyui` integration for the project's
+  organization. The adapter never reads `.env` at runtime and never logs the
+  API key.
+- `endpoint_url` on the matching `render_adapter_configs` row wins; otherwise
+  the integration endpoint is used, then the provider default.
+- The built-in profile `vidu_q2_r2v` bundles the workflow and its two reference
+  images under `sample/comfyui/vidu_q2_r2v/`.
+- `submit` uploads the reference images to `/api/upload/image`, patches the
+  `LoadImage` nodes, replaces the Vidu prompt with the version's
+  `director_prompt` when set, and posts the workflow to `/api/prompt` with
+  `extra_data.api_key_comfy_org`.
+- `poll` reads `/api/job/{prompt_id}/status`; `fetch` reads
+  `/api/jobs/{prompt_id}` and downloads each output through `/api/view`,
+  following the signed storage URL without sending the API key to that host.
+- Optional `render_params_json` keys override the workflow's `model`, `audio`,
+  `duration`, `seed`, `aspect_ratio`, `resolution`, and `movement_amplitude`.
+
+ComfyUI Cloud API rendering requires a paid subscription. A free-tier API key
+passes the `/api/user` health check but `POST /api/prompt` returns `403` with
+`API key authentication is not available for free tier accounts`. The adapter
+records that provider message on the shot version so the dashboard explains the
+failure instead of showing a generic render error. That is why new versions
+default to `comfy_router` instead.
+
+New versions use `default_adapter` and `default_workflow_profile` from settings.
+When the previous version used a different renderer, the previous prompt is not
+copied; the bundled sample prompt is used instead.
+
+`config/development.yaml` defaults to Comfy Router so the dashboard's Render
+button exercises the credit-backed path. Other environments keep Mock unless
+they opt in, and both Comfy adapters still require a saved `comfyui` integration.
 
 ## Backend API
 
@@ -192,12 +258,13 @@ rejects an unsupported adapter, an in-progress version, and a completed version
 with a 422 field error. Routes use `LocalUser` like every other app route.
 
 The project dashboard posts its Render form to the same route. A browser request
-(`Accept: text/html`) gets a `303` back to `/projects/{uid}` and waits briefly
-for the worker so a quick Mock render is visible after the full page reload. A
-JSON request keeps the `202` response and returns immediately. The dashboard
-page itself is Shell-First: the Stimulus controller only reads
-`GET /projects/{uid}.json`, and all mutations are plain form posts followed by a
-full reload.
+(`Accept: text/html`) gets a `303` back to `/projects/{uid}` and waits up to
+`settings.render.wait_for_terminal_ms` for the worker, so a quick render is
+visible after the full page reload. A cloud render that takes longer continues
+in the worker; refreshing the dashboard shows its final state. A JSON request
+keeps the `202` response and returns immediately. The dashboard page itself is
+Shell-First: the Stimulus controller only reads `GET /projects/{uid}.json`, and
+all mutations are plain form posts followed by a full reload.
 
 The folder itself is visible through the existing Assets routes. A render can
 be started and its progress followed with JSON requests; no frontend work is
@@ -220,21 +287,31 @@ required for the backend feature.
 - `tests/workers/render.rs` covers the complete Mock render, file storage,
   output/file links, project deletion cleanup, failure recording, and
   completed-version idempotency.
+- `tests/workers/comfyui.rs` drives the ComfyUI adapter against a local
+  `wiremock` server: upload, submit, poll, fetch, and storage. CI never calls
+  the real provider.
+- `tests/workers/comfy_router.rs` drives the Router adapter against `wiremock`:
+  submit, poll, collect, download, and storage.
+- `src/render/comfyui.rs` and `src/render/comfy_router.rs` unit tests cover the
+  samples, status mapping, output extraction, and provider errors.
+- `tests/models/shots.rs` covers renderer defaults and prompt copying when a
+  new version switches renderers.
 - `tests/requests/shot_versions.rs` covers trigger, status/show, scoping,
   unsupported adapters, and in-progress/completed rejection.
 - `tests/requests/assets.rs` covers the folder JSON `kind` filter.
 
 ## Adding a real adapter
 
-1. Implement `RenderAdapter` in `src/render/<name>.rs`.
+1. Implement `RenderAdapter` in `src/render/<name>.rs`; use the ComfyUI adapter
+   as the reference for a networked implementation.
 2. Add it to `adapter_for` and `supported_keys` in `src/render/mod.rs`.
-3. Add the HTTP client dependency at that point, not now. The Mock adapter
-   needs no HTTP client.
-4. Store endpoint, credentials, and workflow defaults in
-   `render_adapter_configs.config_json`.
+3. Resolve credentials from the organization's `integrations` row. Do not add
+   a second credential store.
+4. Store endpoint and free-form tuning in `render_adapter_configs.config_json`.
 5. Make `fetch` download result bytes and return them as `RenderArtifact`s;
    the worker stores them with the same `files` path.
-6. Add tests that run the worker with a small fake of the adapter's transport.
+6. Add tests that run the worker against `wiremock`; keep live provider checks
+   `#[ignore]`d.
 
 A text/LLM adapter is future work: `files` currently accepts only image, audio,
 and video, so generated text would need its own artifact and storage contract.

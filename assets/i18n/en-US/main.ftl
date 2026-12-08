@@ -193,6 +193,8 @@ render-status-completed = Completed
 render-status-failed = Failed
 
 renderer-mock = Mock
+renderer-comfyui = ComfyUI Cloud
+renderer-comfy_router = Comfy Router
 
 integrations-title = Integrations
 integrations-subtitle = Connect the render and production services Skyfilm uses.

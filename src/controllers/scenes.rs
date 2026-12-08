@@ -15,8 +15,13 @@ async fn create(
     Form(params): Form<scenes::SceneParams>,
 ) -> Result<Response> {
     let project = projects::Model::find_for_user(&ctx.db, project_uid, &user).await?;
+    let defaults = crate::render::RenderSettings::from_context(&ctx)?.new_version_defaults();
 
-    match scenes::Model::create_with_shot_and_version(&ctx.db, &project, &params).await {
+    match scenes::Model::create_with_shot_and_version_and_defaults(
+        &ctx.db, &project, &params, &defaults,
+    )
+    .await
+    {
         Ok((scene, _, _)) => {
             format::redirect(&format!("/projects/{}#scene-{}", project.uid, scene.uid))
         }

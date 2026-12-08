@@ -135,6 +135,24 @@ impl Model {
         &self,
         db: &DatabaseConnection,
     ) -> ModelResult<super::shot_versions::Model> {
+        self.create_next_version_with_defaults(db, &crate::render::NewVersionDefaults::default())
+            .await
+    }
+
+    /// Create the next version, applying renderer defaults when the previous
+    /// version used a different renderer.
+    ///
+    /// The prompt is copied only when the previous version used the same
+    /// adapter. Switching renderers should not carry a prompt written for a
+    /// different model into the new render.
+    ///
+    /// # Errors
+    /// Returns a database error when the transaction fails.
+    pub async fn create_next_version_with_defaults(
+        &self,
+        db: &DatabaseConnection,
+        defaults: &crate::render::NewVersionDefaults,
+    ) -> ModelResult<super::shot_versions::Model> {
         let txn = db.begin().await?;
 
         let latest = super::shot_versions::Entity::find()
@@ -146,8 +164,10 @@ impl Model {
         let version_number = latest
             .as_ref()
             .map_or(1, |version| version.version_number + 1);
+        let copy_prompt = latest.as_ref().is_some_and(|version| {
+            version.adapter_key.as_deref() == Some(defaults.adapter_key.as_str())
+        });
         let (
-            adapter_key,
             workflow_profile_key,
             director_prompt,
             compiled_prompt,
@@ -156,21 +176,37 @@ impl Model {
             render_params_json,
         ) = match latest {
             Some(version) => (
-                version.adapter_key.or_else(|| Some("mock".to_string())),
-                version.workflow_profile_key,
-                version.director_prompt,
+                if copy_prompt {
+                    version
+                        .workflow_profile_key
+                        .or_else(|| defaults.workflow_profile_key.clone())
+                } else {
+                    defaults.workflow_profile_key.clone()
+                },
+                if copy_prompt {
+                    version.director_prompt
+                } else {
+                    defaults.director_prompt.clone()
+                },
                 version.compiled_prompt,
                 version.negative_prompt,
                 version.script_snapshot,
                 version.render_params_json,
             ),
-            None => (Some("mock".to_string()), None, None, None, None, None, None),
+            None => (
+                defaults.workflow_profile_key.clone(),
+                defaults.director_prompt.clone(),
+                None,
+                None,
+                None,
+                None,
+            ),
         };
 
         let version = super::shot_versions::ActiveModel {
             shot_id: ActiveValue::Set(self.id),
             version_number: ActiveValue::Set(version_number),
-            adapter_key: ActiveValue::Set(adapter_key),
+            adapter_key: ActiveValue::Set(Some(defaults.adapter_key.clone())),
             workflow_profile_key: ActiveValue::Set(workflow_profile_key),
             director_prompt: ActiveValue::Set(director_prompt),
             compiled_prompt: ActiveValue::Set(compiled_prompt),

@@ -106,6 +106,27 @@ impl Model {
         project: &super::projects::Model,
         params: &SceneParams,
     ) -> ModelResult<(Self, super::shots::Model, super::shot_versions::Model)> {
+        Self::create_with_shot_and_version_and_defaults(
+            db,
+            project,
+            params,
+            &crate::render::NewVersionDefaults::default(),
+        )
+        .await
+    }
+
+    /// Create a scene plus its first shot and version with explicit renderer
+    /// defaults.
+    ///
+    /// # Errors
+    /// Returns a validation error for an empty or oversized slugline/summary,
+    /// or a database error when the transaction fails.
+    pub async fn create_with_shot_and_version_and_defaults(
+        db: &DatabaseConnection,
+        project: &super::projects::Model,
+        params: &SceneParams,
+        defaults: &crate::render::NewVersionDefaults,
+    ) -> ModelResult<(Self, super::shots::Model, super::shot_versions::Model)> {
         let slugline = params.slugline.trim();
         if slugline.is_empty() {
             return Err(crate::models::field_error("slugline", "required"));
@@ -159,7 +180,9 @@ impl Model {
         let version = super::shot_versions::ActiveModel {
             shot_id: ActiveValue::Set(shot.id),
             version_number: ActiveValue::Set(1),
-            adapter_key: ActiveValue::Set(Some("mock".to_string())),
+            adapter_key: ActiveValue::Set(Some(defaults.adapter_key.clone())),
+            workflow_profile_key: ActiveValue::Set(defaults.workflow_profile_key.clone()),
+            director_prompt: ActiveValue::Set(defaults.director_prompt.clone()),
             status: ActiveValue::Set(super::shot_versions::STATUS_PENDING.to_string()),
             ..Default::default()
         }

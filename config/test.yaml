@@ -106,8 +106,10 @@ storage:
 settings:
   render:
     default_adapter: mock
+    default_workflow_profile: wan2_7_r2v
     poll_interval_ms: 0
     timeout_ms: 60000
+    wait_for_terminal_ms: 10000
     mock:
       delay_ms: 0
       fail: false

@@ -173,6 +173,58 @@ async fn can_create_shot_with_versions_and_outputs() {
 
 #[tokio::test]
 #[serial]
+async fn switching_renderers_uses_the_new_defaults_not_the_old_prompt() {
+    let boot = boot_test::<App>()
+        .await
+        .expect("Failed to boot test application");
+    let db = &boot.app_context.db;
+
+    let project = project().create(db).await.expect("project");
+    let shot = shot()
+        .for_project(&project)
+        .code("SH-CLOUD")
+        .create(db)
+        .await
+        .expect("shot");
+    shot_version()
+        .for_shot(&shot)
+        .version_number(1)
+        .adapter_key("mock")
+        .director_prompt("pikachu running")
+        .create(db)
+        .await
+        .expect("mock version");
+
+    let defaults = skyfilm::render::NewVersionDefaults {
+        adapter_key: "comfyui".to_string(),
+        workflow_profile_key: Some("vidu_q2_r2v".to_string()),
+        director_prompt: Some("sample cloud prompt".to_string()),
+    };
+    let second = shot
+        .create_next_version_with_defaults(db, &defaults)
+        .await
+        .expect("cloud version");
+    assert_eq!(second.adapter_key.as_deref(), Some("comfyui"));
+    assert_eq!(second.workflow_profile_key.as_deref(), Some("vidu_q2_r2v"));
+    assert_eq!(
+        second.director_prompt.as_deref(),
+        Some("sample cloud prompt"),
+        "a prompt written for the mock renderer must not carry over"
+    );
+
+    let third = shot
+        .create_next_version_with_defaults(db, &defaults)
+        .await
+        .expect("next cloud version");
+    assert_eq!(
+        third.director_prompt.as_deref(),
+        Some("sample cloud prompt"),
+        "the prompt is copied when the renderer stays the same"
+    );
+}
+
+#[tokio::test]
+#[serial]
 async fn shot_guards_are_enforced() {
     let boot = boot_test::<App>()
         .await
