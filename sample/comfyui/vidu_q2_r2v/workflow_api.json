@@ -1,0 +1,68 @@
+{
+  "37": {
+    "inputs": {
+      "filename_prefix": "video/vidu_q2_r2v",
+      "format": "auto",
+      "format.codec": "auto",
+      "codec": "auto",
+      "video": [
+        "41",
+        0
+      ]
+    },
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "Save Video",
+      "cnr_id": "comfy-core",
+      "ver": "0.8.2"
+    }
+  },
+  "40": {
+    "inputs": {
+      "image": "api_vidu_q2_r2v_red_haired_girl.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.8.2"
+    }
+  },
+  "41": {
+    "inputs": {
+      "model": "viduq2",
+      "prompt": "@a(red-haired woman in elegant attire) sits on a fallen log in the muted green forest, her hands clasped gently. @b(aged robot with weathered white-grey body) stands before her, its arms still extended in an open gesture. The woman looks up at the robot's glowing orange eyes, a gentle smile forming. The robot speaks in a whisper-soft, almost human-like voice with minimal mechanical resonance—quiet and intimate, as if sharing a secret. The woman responds in a soft, contemplative tone. Camera circles around them in a slow arc, revealing the depth of the forest behind. Natural forest ambience at low volume: soft wind through leaves, occasional bird songs. The robot's internal mechanisms are nearly silent, only a faint, rhythmic hum.",
+      "audio": true,
+      "duration": 1,
+      "seed": 1752617780,
+      "aspect_ratio": "16:9",
+      "resolution": "720p",
+      "movement_amplitude": "auto",
+      "subjects.subject1": [
+        "40",
+        0
+      ],
+      "subjects.subject2": [
+        "42",
+        0
+      ]
+    },
+    "class_type": "Vidu2ReferenceVideoNode",
+    "_meta": {
+      "title": "Vidu2 Reference-to-Video Generation",
+      "cnr_id": "comfy-core",
+      "ver": "0.8.2"
+    }
+  },
+  "42": {
+    "inputs": {
+      "image": "vintage_robot.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.8.2"
+    }
+  }
+}

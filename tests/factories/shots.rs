@@ -159,6 +159,18 @@ impl ShotVersionFactory {
     }
 
     #[must_use]
+    pub fn workflow_profile_key(mut self, workflow_profile_key: impl Into<String>) -> Self {
+        self.workflow_profile_key = Some(workflow_profile_key.into());
+        self
+    }
+
+    #[must_use]
+    pub fn render_params_json(mut self, render_params_json: serde_json::Value) -> Self {
+        self.render_params_json = Some(render_params_json);
+        self
+    }
+
+    #[must_use]
     pub fn status(mut self, status: impl Into<String>) -> Self {
         self.status = Some(status.into());
         self

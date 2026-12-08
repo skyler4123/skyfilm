@@ -138,7 +138,7 @@ async fn render_rejects_in_progress_unsupported_and_invisible_versions() {
         let unsupported = shot_version()
             .for_shot(&shot)
             .version_number(2)
-            .adapter_key("comfyui")
+            .adapter_key("unknown")
             .create(&ctx.db)
             .await
             .expect("unsupported version");

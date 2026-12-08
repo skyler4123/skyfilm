@@ -16,6 +16,7 @@ pub struct RenderRequest {
     pub shot_version_uid: Uuid,
     pub shot_code: String,
     pub version_number: i64,
+    pub organization_id: Option<i64>,
     pub workflow_profile_key: Option<String>,
     pub director_prompt: Option<String>,
     pub compiled_prompt: Option<String>,

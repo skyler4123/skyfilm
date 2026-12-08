@@ -23,6 +23,7 @@ loco-rs = { workspace = true , features = ["auth", "cli", "with-db", "cache_inme
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 bytes = { version = "1" }
+base64 = { version = "0.22" }
 mime_guess = { version = "2" }
 imagesize = { version = "0.15" }
 sha2 = { version = "0.10" }
@@ -64,7 +65,10 @@ thirtyfour = { version = "0.38", optional = true }
 # Integration health checks make outbound HTTP requests. Rustls avoids a
 # system OpenSSL dependency; JSON is used for the small health payloads.
 reqwest = { version = "0.13", default-features = false, features = [
+  "form",
   "json",
+  "multipart",
+  "query",
   "rustls",
 ] }
 
@@ -83,7 +87,6 @@ required-features = ["e2e"]
 # switch to `testing` to get them, at the cost of a slower first `cargo test`.
 loco-rs = { workspace = true, features = ["testing-core"] }
 serial_test = { version = "3.1.1" }
-base64 = { version = "0.22" }
 insta = { version = "1.34", features = ["filters"] }
 # Builds multipart bodies for media upload request tests.
 axum-test = { version = "17" }

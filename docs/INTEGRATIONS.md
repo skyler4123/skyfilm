@@ -17,7 +17,7 @@ Skyfilm keeps account connections separate from renderer tuning:
 | `integrations` | One organization's account connection: provider, endpoint, credentials, health |
 | `render_adapter_configs` | Per-project or per-organization renderer tuning: workflow profile, model, fail/delay, etc. |
 
-The future ComfyUI render adapter will resolve credentials from the organization
+The ComfyUI render adapter resolves credentials from the organization
 integration and tuning from the matching render adapter config. The
 integrations page does **not** submit render jobs.
 
@@ -113,6 +113,16 @@ Registry functions live in `src/integrations/mod.rs`:
 - Other non-success → `http_error` / `provider_error`
 
 The provider does not copy response bodies into the stored health message.
+
+The health check proves the key and account status only. ComfyUI free-tier keys
+can pass `/api/user` while `POST /api/prompt` returns `403`
+(`API key authentication is not available for free tier accounts`). Comfy Cloud
+workflow rendering requires a paid subscription; the render error carries the
+provider's message. The same key also authenticates **Comfy Router** at
+`https://api.comfy.org`, which is pay-per-use and draws from the workspace's
+prepaid credit balance without a Cloud subscription. The Router render adapter
+uses that key against the Router base URL; the integration endpoint remains the
+Cloud endpoint.
 
 ## Routes
 

@@ -162,6 +162,7 @@ pub async fn process(ctx: &AppContext, shot_version_id: i64) -> Result<()> {
         shot_version_uid: version.uid,
         shot_code: shot.code.clone(),
         version_number: version.version_number,
+        organization_id: project.organization_id,
         workflow_profile_key: version.workflow_profile_key.clone(),
         director_prompt: version.director_prompt.clone(),
         compiled_prompt: version.compiled_prompt.clone(),
