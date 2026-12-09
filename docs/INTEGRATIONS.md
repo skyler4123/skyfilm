@@ -1,6 +1,6 @@
 # Integrations
 
-Integrations are account-level connections to external services. The first
+Integrations are app-level connections to external services. The first
 provider is **ComfyUI Cloud**; the module is provider-agnostic so future render
 clouds and other services can use the same page and persistence.
 
@@ -10,26 +10,24 @@ This document is the contract for `src/integrations/`,
 
 ## Two settings concepts
 
-Skyfilm keeps account connections separate from renderer tuning:
+Skyfilm keeps provider connections separate from renderer tuning:
 
 | Table | Meaning |
 |---|---|
-| `integrations` | One organization's account connection: provider, endpoint, credentials, health |
-| `render_adapter_configs` | Per-project or per-organization renderer tuning: workflow profile, model, fail/delay, etc. |
+| `integrations` | One global provider connection: provider, endpoint, credentials, health |
+| `render_adapter_configs` | Per-project or global renderer tuning: workflow profile, model, fail/delay, etc. |
 
-The future ComfyUI render adapter will resolve credentials from the organization
-integration and tuning from the matching render adapter config. The
+The ComfyUI render adapter resolves credentials from the global integration
+and tuning from the matching render adapter config. The
 integrations page does **not** submit render jobs.
 
 ## Data model
 
-One row per organization and provider, enforced by a unique index on
-`(organization_id, provider_key)`.
+One row per provider, enforced by a unique index on `provider_key`.
 
 | Column | Meaning |
 |---|---|
 | `uid` | Public id |
-| `organization_id` | Studio scope; the local user's first organization |
 | `provider_key` | `comfyui`, future provider keys |
 | `endpoint_url` | Provider base URL; falls back to the provider default |
 | `credentials_json` | Secret fields, e.g. `{ "api_key": "..." }` |
@@ -42,10 +40,6 @@ One row per organization and provider, enforced by a unique index on
 
 Changing the endpoint or any credential clears the previous health result.
 Saving only `enabled` leaves the key and health state intact.
-
-The local user resolves to the first organization membership, matching project
-creation. When real auth returns, replace that resolution with the active
-organization.
 
 ## Secrets
 
@@ -114,6 +108,16 @@ Registry functions live in `src/integrations/mod.rs`:
 
 The provider does not copy response bodies into the stored health message.
 
+The health check proves the key and account status only. ComfyUI free-tier keys
+can pass `/api/user` while `POST /api/prompt` returns `403`
+(`API key authentication is not available for free tier accounts`). Comfy Cloud
+workflow rendering requires a paid subscription; the render error carries the
+provider's message. The same key also authenticates **Comfy Router** at
+`https://api.comfy.org`, which is pay-per-use and draws from the workspace's
+prepaid credit balance without a Cloud subscription. The Router render adapter
+uses that key against the Router base URL; the integration endpoint remains the
+Cloud endpoint.
+
 ## Routes
 
 | Route | Response |
@@ -124,7 +128,7 @@ The provider does not copy response bodies into the stored health message.
 | `POST /integrations/{provider_key}/test` | Test saved config, persist health |
 | `DELETE /integrations/{provider_key}` | Remove connection |
 
-All routes use `LocalUser` and the local organization. Unknown providers return
+Routes have no auth or owner scope. Unknown providers return
 404; validation errors use the stable 422 `{ errors: [{ field, code }] }`
 envelope.
 
@@ -141,12 +145,12 @@ the persisted health state.
   require a new hand-written form.
 - Save persists; Test uses the saved configuration. The test button is disabled
   until the connection is configured.
-- Loading, empty, error, and dormant sign-in states are required.
+- Loading, empty, and error states are required.
 
 ## Tests
 
 - `tests/models/integrations.rs` covers upsert, credential merge, health reset,
-  organization scoping, validation, and deletion.
+  global listing, validation, and deletion.
 - `tests/requests/integrations.rs` covers the shell and JSON secret boundary,
   save/test/update/delete, `X-API-Key` matching, 401/429/unreachable mapping,
   and validation. It uses a local `wiremock` server; CI has no network

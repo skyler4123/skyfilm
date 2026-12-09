@@ -7,7 +7,6 @@
   data-assets--index-json-url-value="{{ json_url }}"
   data-assets--index-assets-url-template-value="{{ assets_url_template }}"
   data-assets--index-projects-url-value="{{ projects_url }}"
-  data-assets--index-login-url-value="{{ login_url }}"
   data-testid="assets-page"
 >
   <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -60,10 +59,7 @@
   "assets-total": {{ t(key="assets-total", lang=locale) | json_encode() | safe }},
   "assets-page": {{ t(key="assets-page", lang=locale) | json_encode() | safe }},
   "assets-previous": {{ t(key="assets-previous", lang=locale) | json_encode() | safe }},
-  "assets-next": {{ t(key="assets-next", lang=locale) | json_encode() | safe }},
-  "assets-sign-in-title": {{ t(key="assets-sign-in-title", lang=locale) | json_encode() | safe }},
-  "assets-sign-in-body": {{ t(key="assets-sign-in-body", lang=locale) | json_encode() | safe }},
-  "assets-sign-in-action": {{ t(key="assets-sign-in-action", lang=locale) | json_encode() | safe }}
+  "assets-next": {{ t(key="assets-next", lang=locale) | json_encode() | safe }}
 }
 </script>
 {% endblock %}

@@ -62,11 +62,9 @@ export default class extends BasePageController {
     memberUrlTemplate: String,
     projectUrlTemplate: String,
     assetsUrlTemplate: String,
-    loginUrl: String,
   }
 
   connect() {
-    this.unauthorized = false
     this.mode = "create"
     this.editingUid = null
     this.statusFilter = "all"
@@ -98,28 +96,12 @@ export default class extends BasePageController {
   }
 
   renderContent() {
-    this.unauthorized = false
     super.renderContent()
-  }
-
-  renderError(error) {
-    if (error instanceof ApiError && error.status === 401) {
-      this.unauthorized = true
-      this.contentTarget.innerHTML = this.signInHTML()
-      this.afterRender()
-      return
-    }
-
-    super.renderError(error)
   }
 
   afterRender() {
     if (this.hasNewButtonTarget) {
-      this.newButtonTarget.disabled = this.unauthorized || !this.pageData
-      this.newButtonTarget.hidden = this.unauthorized
-    }
-    if (this.hasToolbarTarget) {
-      this.toolbarTarget.hidden = this.unauthorized
+      this.newButtonTarget.disabled = !this.pageData
     }
 
     this.updateCounts()
@@ -310,17 +292,6 @@ export default class extends BasePageController {
       </div>`
   }
 
-  signInHTML() {
-    return `
-      <div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center" data-testid="projects-sign-in">
-        <h2 class="text-lg font-bold text-foreground">${escapeHtml(t("projects-sign-in-title"))}</h2>
-        <p class="mt-1 max-w-md text-sm text-muted-foreground">${escapeHtml(t("projects-sign-in-body"))}</p>
-        <a href="${escapeHtml(this.loginUrlValue)}" class="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="projects-sign-in-link">
-          ${escapeHtml(t("projects-sign-in-action"))}
-        </a>
-      </div>`
-  }
-
   filter(event) {
     const filter = event.currentTarget.dataset.filter
     if (!filter || filter === this.statusFilter) return
@@ -428,10 +399,6 @@ export default class extends BasePageController {
       this.showDialog()
     } catch (error) {
       if (error.name === "AbortError") return
-      if (error instanceof ApiError && error.status === 401) {
-        await this.load(this.page ?? 1)
-        return
-      }
       showToast(t("projects-toast-load-error"), "danger")
     }
   }
@@ -463,11 +430,6 @@ export default class extends BasePageController {
       if (error.name === "AbortError") return
       if (error instanceof ApiError && error.status === 422) {
         this.showFormErrors(error.payload?.errors ?? [])
-        return
-      }
-      if (error instanceof ApiError && error.status === 401) {
-        this.closeDialog()
-        await this.load(this.page ?? 1)
         return
       }
       this.showFormErrors([{ field: "base", code: "save_failed" }])
@@ -512,11 +474,6 @@ export default class extends BasePageController {
       await this.load(this.page ?? 1)
     } catch (error) {
       if (error.name === "AbortError") return
-      if (error instanceof ApiError && error.status === 401) {
-        this.closeDeleteDialog()
-        await this.load(this.page ?? 1)
-        return
-      }
       showToast(t("projects-toast-delete-error"), "danger")
     } finally {
       this.deleteButtonTarget.disabled = false

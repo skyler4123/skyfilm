@@ -59,11 +59,9 @@ export default class extends BasePageController {
     ...BasePageController.values,
     saveUrlTemplate: String,
     testUrlTemplate: String,
-    loginUrl: String,
   }
 
   connect() {
-    this.unauthorized = false
     this.pendingRemoveProvider = null
     super.connect()
   }
@@ -71,22 +69,6 @@ export default class extends BasePageController {
   disconnect() {
     super.disconnect()
     this.mutationAbort?.abort()
-  }
-
-  renderContent() {
-    this.unauthorized = false
-    super.renderContent()
-  }
-
-  renderError(error) {
-    if (error instanceof ApiError && error.status === 401) {
-      this.unauthorized = true
-      this.contentTarget.innerHTML = this.signInHTML()
-      this.afterRender()
-      return
-    }
-
-    super.renderError(error)
   }
 
   contentHTML() {
@@ -280,17 +262,6 @@ export default class extends BasePageController {
       </div>`
   }
 
-  signInHTML() {
-    return `
-      <div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center" data-testid="integrations-sign-in">
-        <h2 class="text-lg font-bold text-foreground">${escapeHtml(t("integrations-sign-in-title"))}</h2>
-        <p class="mt-1 max-w-md text-sm text-muted-foreground">${escapeHtml(t("integrations-sign-in-body"))}</p>
-        <a href="${escapeHtml(this.loginUrlValue)}" class="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="integrations-sign-in-link">
-          ${escapeHtml(t("integrations-sign-in-action"))}
-        </a>
-      </div>`
-  }
-
   async save(event) {
     event.preventDefault()
     const form = event.currentTarget
@@ -317,10 +288,6 @@ export default class extends BasePageController {
       if (error.name === "AbortError") return
       if (error instanceof ApiError && error.status === 422) {
         this.showFormErrors(form, error.payload?.errors ?? [])
-        return
-      }
-      if (error instanceof ApiError && error.status === 401) {
-        await this.load(this.page ?? 1)
         return
       }
       showToast(t("integrations-toast-save-error"), "danger")
@@ -352,10 +319,6 @@ export default class extends BasePageController {
       await this.load(this.page ?? 1)
     } catch (error) {
       if (error.name === "AbortError") return
-      if (error instanceof ApiError && error.status === 401) {
-        await this.load(this.page ?? 1)
-        return
-      }
       showToast(t("integrations-toast-test-error"), "danger")
     } finally {
       if (button.isConnected) {
@@ -397,11 +360,6 @@ export default class extends BasePageController {
       await this.load(this.page ?? 1)
     } catch (error) {
       if (error.name === "AbortError") return
-      if (error instanceof ApiError && error.status === 401) {
-        this.closeDeleteDialog()
-        await this.load(this.page ?? 1)
-        return
-      }
       showToast(t("integrations-toast-remove-error"), "danger")
     } finally {
       if (this.hasDeleteButtonTarget) this.deleteButtonTarget.disabled = false

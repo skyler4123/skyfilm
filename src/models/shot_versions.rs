@@ -129,9 +129,18 @@ impl Model {
             return Err(crate::models::field_error("director_prompt", "too_long"));
         }
 
+        let previous_adapter = self.adapter_key.clone();
+        let previous_profile = self.workflow_profile_key.clone();
+        let profile = if previous_adapter.as_deref() == Some(adapter_key) {
+            previous_profile
+        } else {
+            crate::render::default_profile_key(adapter_key).map(str::to_string)
+        };
+
         let mut active = self.into_active_model();
         active.director_prompt = ActiveValue::Set(prompt.map(str::to_string));
         active.adapter_key = ActiveValue::Set(Some(adapter_key.to_string()));
+        active.workflow_profile_key = ActiveValue::Set(profile);
         Ok(active.update(db).await?)
     }
 

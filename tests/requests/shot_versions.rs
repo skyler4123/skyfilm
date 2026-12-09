@@ -3,15 +3,9 @@ use serial_test::serial;
 use skyfilm::app::App;
 use skyfilm::dtos::projects::ValidationErrors;
 use skyfilm::dtos::shot_versions::{RenderMutationResponse, ShotVersionEnvelope};
-use skyfilm::models::{organizations, shot_versions};
+use skyfilm::models::shot_versions;
 
 use crate::factories::prelude::*;
-
-async fn default_organization(ctx: &loco_rs::app::AppContext) -> organizations::Model {
-    organizations::Model::find_by_slug(&ctx.db, organizations::DEFAULT_SLUG)
-        .await
-        .expect("Init should create the default organization")
-}
 
 fn render_url(project_uid: &str, shot_uid: &str, version_uid: &str) -> String {
     format!("/projects/{project_uid}/shots/{shot_uid}/versions/{version_uid}/render")
@@ -25,9 +19,7 @@ fn show_url(project_uid: &str, shot_uid: &str, version_uid: &str) -> String {
 #[serial]
 async fn can_render_and_show_a_shot_version() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
         let project = project()
-            .for_organization(&organization)
             .name("Render Apollo")
             .create(&ctx.db)
             .await
@@ -100,12 +92,7 @@ async fn can_render_and_show_a_shot_version() {
 #[serial]
 async fn render_rejects_in_progress_unsupported_and_invisible_versions() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
-        let project = project()
-            .for_organization(&organization)
-            .create(&ctx.db)
-            .await
-            .expect("project");
+        let project = project().create(&ctx.db).await.expect("project");
         let shot = shot()
             .for_project(&project)
             .create(&ctx.db)
@@ -138,7 +125,7 @@ async fn render_rejects_in_progress_unsupported_and_invisible_versions() {
         let unsupported = shot_version()
             .for_shot(&shot)
             .version_number(2)
-            .adapter_key("comfyui")
+            .adapter_key("unknown")
             .create(&ctx.db)
             .await
             .expect("unsupported version");

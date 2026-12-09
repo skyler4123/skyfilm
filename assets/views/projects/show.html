@@ -10,7 +10,6 @@
   data-projects--show-version-url-template-value="{{ version_url_template }}"
   data-projects--show-version-render-url-template-value="{{ version_render_url_template }}"
   data-projects--show-assets-url-template-value="{{ assets_url_template }}"
-  data-projects--show-login-url-value="{{ login_url }}"
   data-projects--show-error-value="{% if show_error %}true{% else %}false{% endif %}"
   data-testid="project-dashboard"
 >
@@ -75,9 +74,6 @@
   "projects-status-draft": {{ t(key="projects-status-draft", lang=locale) | json_encode() | safe }},
   "projects-status-active": {{ t(key="projects-status-active", lang=locale) | json_encode() | safe }},
   "projects-status-archived": {{ t(key="projects-status-archived", lang=locale) | json_encode() | safe }},
-  "projects-sign-in-title": {{ t(key="projects-sign-in-title", lang=locale) | json_encode() | safe }},
-  "projects-sign-in-body": {{ t(key="projects-sign-in-body", lang=locale) | json_encode() | safe }},
-  "projects-sign-in-action": {{ t(key="projects-sign-in-action", lang=locale) | json_encode() | safe }},
   "project-dashboard-scenes": {{ t(key="project-dashboard-scenes", lang=locale) | json_encode() | safe }},
   "project-dashboard-new-scene-title": {{ t(key="project-dashboard-new-scene-title", lang=locale) | json_encode() | safe }},
   "project-dashboard-new-scene-body": {{ t(key="project-dashboard-new-scene-body", lang=locale) | json_encode() | safe }},
@@ -112,7 +108,9 @@
   "render-status-rendering": {{ t(key="render-status-rendering", lang=locale) | json_encode() | safe }},
   "render-status-completed": {{ t(key="render-status-completed", lang=locale) | json_encode() | safe }},
   "render-status-failed": {{ t(key="render-status-failed", lang=locale) | json_encode() | safe }},
-  "renderer-mock": {{ t(key="renderer-mock", lang=locale) | json_encode() | safe }}
+  "renderer-mock": {{ t(key="renderer-mock", lang=locale) | json_encode() | safe }},
+  "renderer-comfyui": {{ t(key="renderer-comfyui", lang=locale) | json_encode() | safe }},
+  "renderer-comfy_router": {{ t(key="renderer-comfy_router", lang=locale) | json_encode() | safe }}
 }
 </script>
 {% endblock %}

@@ -12,7 +12,6 @@ pub struct Model {
     pub id: i64,
     #[sea_orm(unique)]
     pub uid: Uuid,
-    pub organization_id: Option<i64>,
     pub name: String,
     #[sea_orm(column_type = "Text", nullable)]
     pub logline: Option<String>,
@@ -25,24 +24,12 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_many = "super::action_usage_events::Entity")]
-    ActionUsageEvents,
     #[sea_orm(has_many = "super::assets::Entity")]
     Assets,
     #[sea_orm(has_many = "super::camera_presets::Entity")]
     CameraPresets,
     #[sea_orm(has_one = "super::folders::Entity")]
     Folders,
-    #[sea_orm(
-        belongs_to = "super::organizations::Entity",
-        from = "Column::OrganizationId",
-        to = "super::organizations::Column::Id",
-        on_update = "NoAction",
-        on_delete = "SetNull"
-    )]
-    Organizations,
-    #[sea_orm(has_many = "super::production_events::Entity")]
-    ProductionEvents,
     #[sea_orm(has_many = "super::prompt_presets::Entity")]
     PromptPresets,
     #[sea_orm(has_many = "super::render_adapter_configs::Entity")]
@@ -53,14 +40,6 @@ pub enum Relation {
     ScriptElements,
     #[sea_orm(has_many = "super::shots::Entity")]
     Shots,
-    #[sea_orm(has_many = "super::storage_usage_snapshots::Entity")]
-    StorageUsageSnapshots,
-}
-
-impl Related<super::action_usage_events::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ActionUsageEvents.def()
-    }
 }
 
 impl Related<super::assets::Entity> for Entity {
@@ -78,18 +57,6 @@ impl Related<super::camera_presets::Entity> for Entity {
 impl Related<super::folders::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Folders.def()
-    }
-}
-
-impl Related<super::organizations::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Organizations.def()
-    }
-}
-
-impl Related<super::production_events::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ProductionEvents.def()
     }
 }
 
@@ -120,11 +87,5 @@ impl Related<super::script_elements::Entity> for Entity {
 impl Related<super::shots::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Shots.def()
-    }
-}
-
-impl Related<super::storage_usage_snapshots::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::StorageUsageSnapshots.def()
     }
 }

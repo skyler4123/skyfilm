@@ -3,7 +3,6 @@ use std::time::Duration;
 use loco_rs::prelude::*;
 
 use crate::controllers::errors::model_error_response;
-use crate::controllers::extractors::LocalUser;
 use crate::dtos::common::MessageResponse;
 use crate::dtos::integrations::{
     IntegrationHealthResponse, IntegrationMutationResponse, IntegrationSummary,
@@ -19,12 +18,11 @@ use crate::models::integrations;
 #[debug_handler]
 async fn index(
     Format(respond_to): Format,
-    LocalUser(user): LocalUser,
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     if matches!(&respond_to, RespondTo::Json) {
-        let models = match integrations::Model::list_for_user(&ctx.db, &user).await {
+        let models = match integrations::Model::list(&ctx.db).await {
             Ok(models) => models,
             Err(error) => return model_error_response(error),
         };
@@ -40,7 +38,6 @@ async fn index(
             "json_url": "/integrations.json",
             "save_url_template": "/integrations/{provider_key}",
             "test_url_template": "/integrations/{provider_key}/test",
-            "login_url": "/login?return_to=/integrations",
         }),
     )
 }
@@ -48,16 +45,14 @@ async fn index(
 /// Create or update one provider connection.
 #[debug_handler]
 async fn save(
-    LocalUser(user): LocalUser,
     Path(provider_key): Path<String>,
     State(ctx): State<AppContext>,
     Json(params): Json<integrations::IntegrationParams>,
 ) -> Result<Response> {
-    let model =
-        match integrations::Model::save_for_user(&ctx.db, &user, &provider_key, &params).await {
-            Ok(model) => model,
-            Err(error) => return model_error_response(error),
-        };
+    let model = match integrations::Model::save(&ctx.db, &provider_key, &params).await {
+        Ok(model) => model,
+        Err(error) => return model_error_response(error),
+    };
 
     let Some(provider) = provider_for(&provider_key) else {
         return model_error_response(ModelError::EntityNotFound);
@@ -72,15 +67,13 @@ async fn save(
 /// Test the saved connection and persist the health result.
 ///
 /// A rejected key or unreachable endpoint is a successful HTTP request: the
-/// response carries the failed health state so the page can render it without
-/// treating the user as unauthenticated.
+/// response carries the failed health state so the page can render it.
 #[debug_handler]
 async fn test_connection(
-    LocalUser(user): LocalUser,
     Path(provider_key): Path<String>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let model = match integrations::Model::find_for_user(&ctx.db, &user, &provider_key).await {
+    let model = match integrations::Model::find_by_provider(&ctx.db, &provider_key).await {
         Ok(model) => model,
         Err(error) => return model_error_response(error),
     };
@@ -111,11 +104,10 @@ async fn test_connection(
 /// Remove one provider connection.
 #[debug_handler]
 async fn destroy(
-    LocalUser(user): LocalUser,
     Path(provider_key): Path<String>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    match integrations::Model::delete_for_user(&ctx.db, &user, &provider_key).await {
+    match integrations::Model::delete(&ctx.db, &provider_key).await {
         Ok(()) => format::json(MessageResponse {
             message: "integrations-toast-removed".to_string(),
         }),

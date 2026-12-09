@@ -2,26 +2,24 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::controllers::errors::model_error_response;
-use crate::controllers::extractors::LocalUser;
 use crate::dtos::common::Pagination;
 use crate::dtos::files::{
     FileSummary, FilesMutationResponse, FolderContentsResponse, FolderMutationResponse,
     FolderSummary, ProjectRef,
 };
 use crate::dtos::projects::{ProjectCounts, ProjectListItem, ProjectsResponse};
-use crate::models::{files, folders, projects, users};
+use crate::models::{files, folders, projects};
 
 /// The Shell-First project chooser for the Assets sidebar item.
 #[debug_handler]
 async fn index(
     Format(respond_to): Format,
-    LocalUser(user): LocalUser,
     ViewEngine(v): ViewEngine<TeraView>,
     Query(list_query): Query<projects::ProjectsListQuery>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     if matches!(&respond_to, RespondTo::Json) {
-        let result = match projects::Model::list_for_user(&ctx.db, &user, &list_query).await {
+        let result = match projects::Model::list(&ctx.db, &list_query).await {
             Ok(result) => result,
             Err(error) => return model_error_response(error),
         };
@@ -42,7 +40,6 @@ async fn index(
             "json_url": "/assets.json",
             "assets_url_template": "/projects/{uid}/assets",
             "projects_url": "/projects",
-            "login_url": "/login?return_to=/assets",
         }),
     )
 }
@@ -60,13 +57,12 @@ struct FolderContentsQuery {
 #[debug_handler]
 async fn project_folder(
     Format(respond_to): Format,
-    LocalUser(user): LocalUser,
     Path(project_uid): Path<Uuid>,
     Query(contents_query): Query<FolderContentsQuery>,
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let project = match resolve_project(&ctx, project_uid, &user).await {
+    let project = match resolve_project(&ctx, project_uid).await {
         Ok(project) => project,
         Err(error) => return model_error_response(error),
     };
@@ -97,13 +93,12 @@ async fn project_folder(
 #[debug_handler]
 async fn folder(
     Format(respond_to): Format,
-    LocalUser(user): LocalUser,
     Path((project_uid, folder_uid)): Path<(Uuid, Uuid)>,
     Query(contents_query): Query<FolderContentsQuery>,
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let project = match resolve_project(&ctx, project_uid, &user).await {
+    let project = match resolve_project(&ctx, project_uid).await {
         Ok(project) => project,
         Err(error) => return model_error_response(error),
     };
@@ -132,12 +127,11 @@ async fn folder(
 
 #[debug_handler]
 async fn create_folder(
-    LocalUser(user): LocalUser,
     Path((project_uid, folder_uid)): Path<(Uuid, Uuid)>,
     State(ctx): State<AppContext>,
     Json(params): Json<folders::FolderParams>,
 ) -> Result<Response> {
-    let project = match resolve_project(&ctx, project_uid, &user).await {
+    let project = match resolve_project(&ctx, project_uid).await {
         Ok(project) => project,
         Err(error) => return model_error_response(error),
     };
@@ -158,12 +152,11 @@ async fn create_folder(
 /// Accept one or more multipart file parts named `file`.
 #[debug_handler]
 async fn upload(
-    LocalUser(user): LocalUser,
     Path((project_uid, folder_uid)): Path<(Uuid, Uuid)>,
     State(ctx): State<AppContext>,
     mut multipart: Multipart,
 ) -> Result<Response> {
-    let project = match resolve_project(&ctx, project_uid, &user).await {
+    let project = match resolve_project(&ctx, project_uid).await {
         Ok(project) => project,
         Err(error) => return model_error_response(error),
     };
@@ -231,17 +224,12 @@ fn render_folder_shell(
             "folders_url_template": format!("/projects/{project_uid}/assets/{{folder_uid}}/folders"),
             "project_assets_url": format!("/projects/{project_uid}/assets"),
             "assets_url": "/assets",
-            "login_url": "/login?return_to=/assets",
         }),
     )
 }
 
-async fn resolve_project(
-    ctx: &AppContext,
-    project_uid: Uuid,
-    user: &users::Model,
-) -> ModelResult<projects::Model> {
-    projects::Model::find_for_user(&ctx.db, project_uid, user).await
+async fn resolve_project(ctx: &AppContext, project_uid: Uuid) -> ModelResult<projects::Model> {
+    projects::Model::find_by_uid(&ctx.db, project_uid).await
 }
 
 async fn resolve_folder(

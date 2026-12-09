@@ -366,21 +366,13 @@ async fn resolve_adapter_config(
         .all(db)
         .await?;
 
-    let organization_id = project.organization_id;
-    let chosen = rows.into_iter().min_by_key(|row| {
-        if row.project_id == Some(project.id) {
-            0
-        } else if row.project_id.is_none()
-            && organization_id.is_some()
-            && row.organization_id == organization_id
-        {
-            1
-        } else if row.project_id.is_none() && row.organization_id.is_none() {
-            2
-        } else {
-            3
-        }
-    });
+    let (project_rows, global_rows): (Vec<_>, Vec<_>) = rows
+        .into_iter()
+        .partition(|row| row.project_id == Some(project.id));
+    let chosen = project_rows
+        .into_iter()
+        .next()
+        .or_else(|| global_rows.into_iter().next());
 
     Ok(chosen
         .map(|row| RenderAdapterConfig {

@@ -1,14 +1,9 @@
 mod assets;
-mod init;
+mod files;
+mod folders;
 mod integrations;
 mod links;
-mod organizations;
-mod platform;
 mod presets;
 mod projects;
+mod render_adapter_configs;
 mod shots;
-mod users;
-
-mod folders;
-
-mod files;

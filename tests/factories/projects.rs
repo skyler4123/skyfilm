@@ -6,7 +6,6 @@ use super::{fake_json, fake_name, fake_sentence, Factory};
 /// Build a persisted project.
 #[derive(Clone, Default)]
 pub struct ProjectFactory {
-    organization_id: Option<i64>,
     name: Option<String>,
     logline: Option<String>,
     default_fps: Option<i64>,
@@ -17,15 +16,6 @@ pub struct ProjectFactory {
 }
 
 impl ProjectFactory {
-    #[must_use]
-    pub fn for_organization(
-        mut self,
-        organization: &skyfilm::models::organizations::Model,
-    ) -> Self {
-        self.organization_id = Some(organization.id);
-        self
-    }
-
     #[must_use]
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
@@ -57,7 +47,6 @@ impl Factory for ProjectFactory {
 
     async fn create(self, db: &DatabaseConnection) -> ModelResult<Self::Model> {
         projects::ActiveModel {
-            organization_id: ActiveValue::Set(self.organization_id),
             name: ActiveValue::Set(self.name.unwrap_or_else(fake_name)),
             logline: ActiveValue::Set(Some(self.logline.unwrap_or_else(fake_sentence))),
             default_fps: ActiveValue::Set(self.default_fps.unwrap_or(24)),

@@ -4,7 +4,7 @@ use serial_test::serial;
 use skyfilm::app::App;
 use skyfilm::dtos::files::{FolderContentsResponse, FolderMutationResponse};
 use skyfilm::dtos::projects::{ProjectMutationResponse, ProjectsResponse, ValidationErrors};
-use skyfilm::models::{folders, organizations, projects};
+use skyfilm::models::{folders, projects};
 
 use crate::factories::prelude::*;
 
@@ -24,7 +24,7 @@ async fn create_project(request: &TestServer, name: &str) -> String {
 
 #[tokio::test]
 #[serial]
-async fn assets_shells_contain_no_records_and_json_is_scoped() {
+async fn assets_shells_contain_no_records() {
     request::<App, _, _>(|request, ctx| async move {
         let project_uid = create_project(&request, "Hidden Apollo").await;
         let project = projects::Model::find_by_uid(&ctx.db, project_uid.parse().expect("uid"))
@@ -120,14 +120,7 @@ async fn assets_shells_contain_no_records_and_json_is_scoped() {
 #[serial]
 async fn folder_json_filters_files_by_kind() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = organizations::Model::find_by_slug(&ctx.db, organizations::DEFAULT_SLUG)
-            .await
-            .expect("default organization");
-        let project = project()
-            .for_organization(&organization)
-            .create(&ctx.db)
-            .await
-            .expect("project");
+        let project = project().create(&ctx.db).await.expect("project");
         let root = project
             .folder(&ctx.db)
             .await

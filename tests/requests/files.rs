@@ -225,58 +225,6 @@ async fn rejects_missing_empty_and_unsupported_uploads() {
 
 #[tokio::test]
 #[serial]
-async fn files_outside_the_default_organization_are_not_visible() {
-    request::<App, _, _>(|request, ctx| async move {
-        let other_organization = organization()
-            .name("Other Studio")
-            .create(&ctx.db)
-            .await
-            .expect("other organization");
-        let project = project()
-            .for_organization(&other_organization)
-            .create(&ctx.db)
-            .await
-            .expect("project");
-        let folder = project
-            .folder(&ctx.db)
-            .await
-            .expect("folder query")
-            .expect("project folder");
-        let file = file()
-            .for_folder(&folder)
-            .create(&ctx.db)
-            .await
-            .expect("file metadata");
-        let project_uid = project.uid;
-        let file_uid = file.uid;
-
-        let res = request
-            .post(&format!(
-                "/projects/{project_uid}/assets/{}/files",
-                folder.uid
-            ))
-            .multipart(upload_form(&[(SAMPLE_PNG, "sample.png", "image/png")]))
-            .await;
-        assert_eq!(res.status_code(), 404);
-
-        for res in [
-            request
-                .get(&format!("/projects/{project_uid}/assets"))
-                .await,
-            request.get(&format!("/files/{file_uid}")).await,
-            request.get(&format!("/files/{file_uid}/content")).await,
-            request.delete(&format!("/files/{file_uid}")).await,
-        ] {
-            assert_eq!(res.status_code(), 404);
-            let errors: ValidationErrors = serde_json::from_str(&res.text()).expect("error JSON");
-            assert!(errors.errors.iter().any(|error| error.code == "not_found"));
-        }
-    })
-    .await;
-}
-
-#[tokio::test]
-#[serial]
 async fn deleting_a_project_removes_nested_files_and_blobs() {
     request::<App, _, _>(|request, ctx| async move {
         let project_uid = create_project(&request, "Doomed Apollo").await;

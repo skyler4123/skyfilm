@@ -16,7 +16,6 @@ common-retry = Retry
 common-cancel = Cancel
 common-close = Close
 
-session-sign-out = Sign out
 
 studio-local-studio = Local Studio
 studio-navigation = Studio navigation
@@ -27,14 +26,6 @@ studio-nav-settings = Settings
 studio-nav-soon = Soon
 studio-storage-local = SQLite · Local
 
-auth-title = Sign in
-auth-subtitle = Use your Skyfilm account to continue.
-auth-email = Email
-auth-password = Password
-auth-submit = Sign in
-auth-invalid = Email or password is incorrect.
-auth-network-error = Could not sign in. Please try again.
-auth-back = Back to Skyfilm
 
 projects-title = Projects
 projects-subtitle = Overview of your active screenplays, shot progress, and production specs.
@@ -42,9 +33,6 @@ projects-new = New Project
 projects-loading = Loading projects
 projects-empty-title = No projects yet
 projects-empty-body = Create your first project to start organizing scenes, shots, and renders.
-projects-sign-in-title = Sign in to see your projects
-projects-sign-in-body = Your project list is loaded from a protected JSON endpoint.
-projects-sign-in-action = Sign in
 
 projects-toolbar-label = Filter and sort projects
 projects-status-filter = Project status filter
@@ -113,9 +101,6 @@ assets-total = Total
 assets-page = Page
 assets-previous = Previous
 assets-next = Next
-assets-sign-in-title = Sign in to see assets
-assets-sign-in-body = Assets are loaded from a protected JSON endpoint.
-assets-sign-in-action = Sign in
 
 assets-folder-subtitle = Folders and files in this project.
 assets-breadcrumb-label = Breadcrumb
@@ -193,6 +178,8 @@ render-status-completed = Completed
 render-status-failed = Failed
 
 renderer-mock = Mock
+renderer-comfyui = ComfyUI Cloud
+renderer-comfy_router = Comfy Router
 
 integrations-title = Integrations
 integrations-subtitle = Connect the render and production services Skyfilm uses.
@@ -200,9 +187,6 @@ integrations-local-note = Keys are stored only in this app's local database and 
 integrations-loading = Loading integrations
 integrations-empty-title = No integrations available
 integrations-empty-body = This build has no integration providers registered.
-integrations-sign-in-title = Sign in to manage integrations
-integrations-sign-in-body = Integrations are loaded from a protected JSON endpoint.
-integrations-sign-in-action = Sign in
 
 integrations-status-configured = Configured
 integrations-status-not-configured = Not configured

@@ -24,22 +24,14 @@ impl MigrationTrait for Migration {
                 ("last_health_checked_at", ColType::TimestampWithTimeZoneNull),
                 ("uid", ColType::UuidUniq),
             ],
-            &[("organization", "")],
+            &[],
         )
         .await?;
 
         m.create_index(index(
-            "idx_integrations_organization_id",
+            "uq_integrations_provider_key",
             "integrations",
-            &["organization_id"],
-            false,
-        ))
-        .await?;
-
-        m.create_index(index(
-            "idx_integrations_organization_provider",
-            "integrations",
-            &["organization_id", "provider_key"],
+            &["provider_key"],
             true,
         ))
         .await

@@ -5,7 +5,7 @@
 Shell-First is Skyfilm's pattern for pages whose body is highly dynamic. The
 server renders the layout, page title, primary action, and a skeleton. A
 Stimulus page controller fetches the page data as JSON from the **same route**
-and composes the content area on the client. The server owns user resolution,
+and composes the content area on the client. The server owns routing,
 navigation, layout, and the JSON contract; the client owns page composition.
 
 This is the **Thin Shell-First** adaptation. It is not a SPA router, not htmx,
@@ -13,10 +13,8 @@ and not server-rendered fragments. It deliberately does **not** have a client
 cache, `poll()` loops, JS-rendered chrome, or Turbo. Tera renders the chrome on
 every full page load.
 
-The working demo is [`/projects`](assets/views/projects/index.html). The login
-flow at [`/login`](assets/views/auth/login.html) is kept for future auth but is
-not on the current app path. Read this document before adding another
-Shell-First page.
+The working demo is [`/projects`](assets/views/projects/index.html). Read this
+document before adding another Shell-First page.
 
 ## Contents
 
@@ -47,8 +45,7 @@ Use Shell-First when the page is mostly a data surface:
 Do **not** use it for:
 
 - a simple static page (the kitchen sink, a marketing page)
-- a sign-in form or settings form with little dynamic data (plain Tera is
-  simpler)
+- a simple settings form with little dynamic data (plain Tera is simpler)
 - a page where the first paint must contain the records and JavaScript may be
   absent
 
@@ -62,7 +59,7 @@ One route answers two representations:
 | Request | Response | Contains |
 |---|---|---|
 | `GET /projects` | HTML | Layout, page header, primary action, filter toolbar, controller root, skeleton, JSON URL. **No records or counts.** |
-| `GET /projects.json` | JSON | `{ projects: [...], pagination: {...}, counts: {...} }` scoped to the current user; accepts `q`, `status`, `sort` |
+| `GET /projects.json` | JSON | `{ projects: [...], pagination: {...}, counts: {...} }` global; accepts `q`, `status`, `sort` |
 | `GET /projects/{uid}.json` | JSON | `{ project: {...} }` |
 | `POST /projects.json` | JSON | `{ message, project }` or `{ errors: [{ field, code }] }` |
 | `PATCH /projects/{uid}.json` | JSON | `{ message, project }` |
@@ -70,7 +67,7 @@ One route answers two representations:
 
 The HTML response may contain page chrome and a skeleton, but never a record,
 record ID, or record-derived label. The JSON endpoint is the data boundary:
-scope every query by the resolved user. Never rely on the shell hiding a link.
+query the table directly. Never rely on the shell hiding a link.
 
 ### Envelopes
 
@@ -78,8 +75,6 @@ scope every query by the resolved user. Never rely on the shell hiding a link.
 - One record: `{ "project": {...} }`
 - Mutations: `{ "message": "projects-toast-created", "project": {...} }` or `{ "message": "projects-toast-deleted" }`
 - Validation / not found: `{ "errors": [{ "field": "name", "code": "required" }] }`
-- `401` is reserved for the future auth extractor; the client keeps a branch
-  for it, but local-mode `LocalUser` never returns one.
 
 `message` is a translation key, not English copy. Add fields, don't rename
 keys.
@@ -112,13 +107,12 @@ The handler prefetches only for the JSON branch, because
 #[debug_handler]
 async fn index(
     Format(respond_to): Format,
-    LocalUser(user): LocalUser,
     ViewEngine(v): ViewEngine<TeraView>,
-    Query(pagination): Query<query::PaginationQuery>,
+    Query(list_query): Query<projects::ProjectsListQuery>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     if matches!(&respond_to, RespondTo::Json) {
-        let page = projects::Model::list_for_user(&ctx.db, &user, &pagination).await?;
+        let result = projects::Model::list(&ctx.db, &list_query).await?;
         return format::json(ProjectsResponse { /* ... */ });
     }
 
@@ -128,56 +122,26 @@ async fn index(
 
 Do not query in the HTML branch. Do not put records in the `data!` map.
 
-### User resolution: public shell, local-user JSON
+### No authentication
 
-The shell is public and contains no page data. The JSON branch uses
-`LocalUser` from [`src/controllers/extractors.rs`](src/controllers/extractors.rs),
-which always resolves the default user created by Init. It deliberately ignores
-JWTs and cookies. Mutations use the same extractor, so they run as the default
-user without a login.
-
-Login is kept for future auth, not deleted: the auth controllers, JWT
-extractors, login page/controller, and `/api/auth/*` routes stay intact. When
-auth is enabled, replace `LocalUser` with JWT-based resolution (or gate it by
-config) and make the JSON branch return 401 again for missing tokens.
-
-The browser JWT is still an HttpOnly cookie named `skyfilm_token`. It is the
-same JWT the API accepts as a Bearer token; `auth.jwt.location` tries Bearer
-first, then the cookie:
-
-```yaml
-auth:
-  jwt:
-    location:
-      - from: Bearer
-      - from: Cookie
-        name: skyfilm_token
-```
-
-In the future auth mode, `POST /api/auth/login` sets the cookie and
-`POST /logout` clears it. The sign-in page at `/login` is a plain Tera form, not
-Shell-First. No token is stored in HTML or localStorage. In local mode the
-cookie is set and cleared normally, but `LocalUser` does not consult it.
+The shell and the JSON response are public. Skyfilm is a local, single-user app,
+so handlers take no auth extractor and no user parameter. Mutations have no
+login step. There is no JWT, cookie, session, or sign-in page.
 
 CSRF is already solved by `forgery_protection` in header mode. A same-origin
 `fetch` sends `Origin` / `Sec-Fetch-Site`, so `fetchJson` does not need a CSRF
 token. Do not add one unless the app switches to token mode.
 
-### Scoping
+### Global data
 
-The demo scopes projects through `organization_memberships`:
+Projects, folders, files, and integrations are not scoped to an owner:
 
-- `Project::list_for_user` returns projects from every organization the user
-  belongs to. In local mode the default user belongs to the default
-  organization, so this is the default organization's projects.
-- `Project::find_for_user`, `update_for_user`, and `delete_for_user` require a
-  membership and return `EntityNotFound` for non-members. Projects in other
-  organizations are invisible to the default user.
-- Creating a project uses the user's first organization. Init gives the default
-  user the default organization as that first membership. The old personal
-  studio fallback remains for a non-default user created through the auth API;
-  replace it with real onboarding when Skyfilm grows beyond a single local
-  creator.
+- `Project::list` returns every project.
+- `Project::find_by_uid`, `update`, and `delete` return `EntityNotFound` only
+  when the record itself is missing.
+- `File::find_by_uid`, `content`, and `delete` address the file by UID.
+- Integrations have one row per provider, such as `comfyui`.
+- Render adapter configs are resolved project-specific first, then global.
 
 ## 4. File layout
 
@@ -189,7 +153,6 @@ assets/views/projects/index.html                  controller root + toolbar + sk
 assets/views/assets/index.html                    project chooser shell
 assets/views/assets/folder.html                   folder browser shell + upload controls
 assets/views/integrations/index.html              provider connection settings shell
-assets/views/auth/login.html                      plain Tera sign-in form
 assets/static/javascript/
   lib/api.js                                     fetchJson, ApiError
   lib/html.js                                    escapeHtml
@@ -201,23 +164,19 @@ assets/static/javascript/
   controllers/assets/index_controller.js         project chooser
   controllers/assets/folder_controller.js        folder browser + upload
   controllers/integrations/index_controller.js   provider connection cards + health checks
-  controllers/auth/login_controller.js           login form
-  controllers/session_controller.js              sign out
   types/                                         generated ts-rs bindings
-src/initializers/init.rs                          default org/user/membership
 src/controllers/projects.rs                      respond_to + JSON mutations
 src/controllers/assets.rs                        folder pages, create, multi-upload
 src/controllers/integrations.rs                  integrations shell + JSON mutations
-src/controllers/session.rs                       login page + logout (future auth)
-src/controllers/extractors.rs                    LocalUser + OptionalJWT
+src/controllers/extractors.rs                    WantsHtml form/JSON branch helper
 src/dtos/projects.rs                             response envelopes
 src/dtos/files.rs                                folder/file envelopes
 src/dtos/integrations.rs                         masked provider/connection envelopes
 src/integrations/                                provider trait, registry, ComfyUI health check
-src/models/projects.rs                           scoped CRUD + ProjectParams
+src/models/projects.rs                           global CRUD + ProjectParams
 src/models/folders.rs                            nested folder tree
 src/models/files.rs                              uploads, metadata, storage
-src/models/integrations.rs                       scoped connections, credential merge, health
+src/models/integrations.rs                       global provider connections, credential merge, health
 ```
 
 No client cache, no poll, no JS chrome, no Turbo.
@@ -269,8 +228,7 @@ export default class extends Controller {
 
 A page controller extends it and implements `contentHTML()`. Every user value
 must go through `escapeHtml`. `afterRender()` is the hook for enabling shell
-actions; keep the 401 branch for the future auth mode even though local
-`LocalUser` requests do not produce one.
+actions. There is no 401 or sign-in branch.
 
 ## 6. A page controller
 
@@ -282,8 +240,6 @@ shows the pattern:
 - `cardHTML()` escapes every value and stores the full semantic class pairs for
   status styles. Filter tabs, search, and sort are sent as `status`, `q`, and
   `sort` query parameters.
-- a 401 override renders the sign-in state instead of the generic error; this
-  is dormant while app routes use `LocalUser`.
 - `openNew`, `edit`, `save`, `confirmDelete`, and `deleteProject` own the
   modal/CRUD flow.
 - `previousPage` / `nextPage` re-fetch the same JSON URL with `?page=N`.
@@ -297,7 +253,6 @@ The shell passes the route template:
   data-controller="projects--index"
   data-projects--index-json-url-value="/projects.json"
   data-projects--index-member-url-template-value="/projects/{uid}.json"
-  data-projects--index-login-url-value="/login?return_to=/projects"
 >
 ```
 
@@ -319,7 +274,6 @@ records or record-derived counts.
   data-controller="projects--index"
   data-projects--index-json-url-value="{{ json_url }}"
   data-projects--index-member-url-template-value="{{ member_url_template }}"
-  data-projects--index-login-url-value="{{ login_url }}"
 >
   <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex flex-col gap-1">
@@ -348,8 +302,7 @@ records or record-derived counts.
 ```
 
 The primary action starts `disabled` and is enabled by `afterRender()` after a
-successful page load. In the future auth mode, a 401 hides it and renders the
-sign-in state; local mode never reaches that branch.
+successful page load.
 
 ## 8. i18n across the boundary
 
@@ -415,10 +368,9 @@ The types are editor and review aids. The browser never imports `.ts` files.
 
 1. **HTML contains no page data.** If a record is in the shell, it belongs in
    JSON.
-2. **The JSON endpoint is the data boundary.** Scope every query by the
-   resolved user/org. In local mode that user is the default user from Init;
-   when auth is enabled it becomes the authorization boundary again. Never
-   rely on a hidden link.
+2. **The JSON endpoint is the data boundary.** Query the table directly; there
+   is no user or organization scope in the local app. Never rely on a hidden
+   link.
 3. **One route, two representations.** No duplicate `/api` controller.
 4. **The JSON URL and member URL templates come from data attributes.** Never
    build them with `pathname()`.
@@ -429,9 +381,8 @@ The types are editor and review aids. The browser never imports `.ts` files.
    path segment. The URL shape still comes from the server; only the path
    parameter is read from the browser.
 5. **Escape at every interpolation site.** Client templates do not auto-escape.
-6. **Build loading, empty, and error states, and keep the 401/sign-in branch.**
-   The skeleton is in Tera; the error panel has a retry. Local mode does not
-   render the sign-in state, but future auth uses it.
+6. **Build loading, empty, and error states.** The skeleton is in Tera; the
+   error panel has a retry.
 7. **Abort in-flight fetches on disconnect**, and guard
    `this.element.isConnected` after every await.
 8. **No `poll()`.** Tera guarantees the targets exist.
@@ -463,9 +414,8 @@ The types are editor and review aids. The browser never imports `.ts` files.
 1. **Foundations** — `respond_to` config, `lib/` helpers, base page controller,
    toast root, i18n dictionary, ts-rs bindings.
 2. **Pilot** — `/projects` with list, empty, create/edit modal, delete confirm,
-   validation errors, local user resolution, and tests. This proves the
-   contract.
-3. **Rollout** — one route at a time: DTO + model scope, `respond_to` handler,
+   validation errors, and tests. This proves the contract.
+3. **Rollout** — one route at a time: DTO + model query, `respond_to` handler,
    Tera shell + skeleton, page controller + `contentHTML()`, request + e2e
    tests, delete the old server-rendered body.
 4. **Optional** — a small navigation controller or Turbo only if full page
@@ -475,19 +425,17 @@ The types are editor and review aids. The browser never imports `.ts` files.
 
 - `GET /resource` returns the shell with the controller root, skeleton, and
   JSON URL — no records
-- `GET /resource.json` returns the typed envelope, scoped to the resolved user
+- `GET /resource.json` returns the typed envelope
 - the controller renders `contentHTML()` and replaces the skeleton
-- loading, empty, and error states exist; `aria-busy` is correct; the
-  401/sign-in branch is retained for future auth
+- loading, empty, and error states exist; `aria-busy` is correct
 - every user value is escaped
 - in-flight fetches abort on disconnect
 - mutations return `{ message, resource }` or `{ errors }`; success refreshes
   the list
 - labels come from Fluent; dates use the shared formatter
-- request tests cover the shell, local user resolution, scoping, validation,
-  and mutations
+- request tests cover the shell, global listing, validation, and mutations
 - e2e covers the primary action, empty state, escaping, filtering, search, and
-  sort without a login
+  sort
 - the styling guard, CSS build, and e2e suite pass
 
 Request-test note: Loco's request harness defaults `Content-Type` to
@@ -501,18 +449,16 @@ Routes:
 
 - `/` — redirects to `/projects`
 - `/projects` — Shell-First project card grid with status tabs, search, and sort
-- `/projects.json` — local-user list with counts and `status`/`q`/`sort` filters
+- `/projects.json` — global project list with counts and `status`/`q`/`sort` filters
 - `/projects/{uid}` — Shell-First project dashboard shell (scenes, shots, versions, renders)
-- `/projects/{uid}.json` — local-user dashboard data plus show/update/delete
+- `/projects/{uid}.json` — dashboard data plus show/update/delete
 - `/assets` — Shell-First project chooser for the Assets sidebar item
-- `/assets.json` — local-user project list used by the chooser
+- `/assets.json` — global project list used by the chooser
 - `/projects/{uid}/assets` — project root folder browser (HTML and JSON)
 - `/projects/{uid}/assets/{folder_uid}` — nested folder browser (HTML and JSON)
 - `/integrations` — Shell-First provider connection settings (HTML and JSON)
 - `/integrations/{provider_key}` — save/delete a connection (JSON only)
 - `/integrations/{provider_key}/test` — test a saved connection (JSON only)
-- `/login` — plain Tera sign-in form, kept for future auth
-- `/logout` — clears the HttpOnly JWT cookie
 
 Run it:
 
@@ -521,11 +467,8 @@ Run it:
 cargo loco start
 ```
 
-Open <http://localhost:5150/>. It redirects to `/projects`; Init has already
-created `user1@example.com` / `12341234`, so no seed or login is needed. If you
-want to exercise the future auth path, open `/login` with those credentials.
-The default user belongs to the default organization; projects created through
-the app land there.
+Open <http://localhost:5150/>. It redirects to `/projects`; there is no seed,
+login, user, or organization to set up.
 
 Verify:
 
