@@ -82,22 +82,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Find a folder the user can see through its project organization.
-    ///
-    /// # Errors
-    /// Returns `ModelError::EntityNotFound` when the folder does not exist or
-    /// its project is outside the user's organizations.
-    pub async fn find_for_user(
-        db: &DatabaseConnection,
-        uid: Uuid,
-        user: &super::users::Model,
-    ) -> ModelResult<(Self, super::projects::Model)> {
-        let folder = Self::find_by_uid(db, uid).await?;
-        let project = folder.project(db).await?;
-        super::projects::Model::find_for_user(db, project.uid, user).await?;
-        Ok((folder, project))
-    }
-
     /// The project that owns this folder.
     ///
     /// # Errors

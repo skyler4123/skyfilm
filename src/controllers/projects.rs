@@ -2,7 +2,6 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::controllers::errors::model_error_response;
-use crate::controllers::extractors::LocalUser;
 use crate::dtos::common::MessageResponse;
 use crate::dtos::projects::{
     Pagination, ProjectCounts, ProjectEnvelope, ProjectListItem, ProjectMutationResponse,
@@ -12,20 +11,16 @@ use crate::models::projects::{self, ProjectParams};
 
 /// The Shell-First projects page.
 ///
-/// HTML gets the shell only; JSON gets the records. The JSON branch scopes
-/// every query to the resolved local user. While Skyfilm is pre-release,
-/// `LocalUser` always resolves the default user created by Init; the login
-/// feature is kept for future auth work but is not on the app path.
+/// HTML gets the shell only; JSON gets the records.
 #[debug_handler]
 async fn index(
     Format(respond_to): Format,
-    LocalUser(user): LocalUser,
     ViewEngine(v): ViewEngine<TeraView>,
     Query(list_query): Query<projects::ProjectsListQuery>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     if matches!(&respond_to, RespondTo::Json) {
-        let result = match projects::Model::list_for_user(&ctx.db, &user, &list_query).await {
+        let result = match projects::Model::list(&ctx.db, &list_query).await {
             Ok(result) => result,
             Err(error) => return model_error_response(error),
         };
@@ -46,7 +41,6 @@ async fn index(
             "json_url": "/projects.json",
             "member_url_template": "/projects/{uid}.json",
             "assets_url_template": "/projects/{uid}/assets",
-            "login_url": "/login?return_to=/projects",
         }),
     )
 }
@@ -67,14 +61,13 @@ struct ProjectPageQuery {
 #[debug_handler]
 async fn show(
     Format(respond_to): Format,
-    LocalUser(user): LocalUser,
     Path(uid): Path<Uuid>,
     Query(page_query): Query<ProjectPageQuery>,
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     if matches!(&respond_to, RespondTo::Json) {
-        let project = match projects::Model::find_for_user(&ctx.db, uid, &user).await {
+        let project = match projects::Model::find_by_uid(&ctx.db, uid).await {
             Ok(project) => project,
             Err(error) => return model_error_response(error),
         };
@@ -102,7 +95,6 @@ async fn show(
             "version_url_template": "/projects/{uid}/shots/{shot_uid}/versions/{version_uid}",
             "version_render_url_template": "/projects/{uid}/shots/{shot_uid}/versions/{version_uid}/render",
             "assets_url_template": "/projects/{uid}/assets",
-            "login_url": "/login?return_to=/projects",
             "show_error": page_query.error.is_some(),
         }),
     )
@@ -110,11 +102,10 @@ async fn show(
 
 #[debug_handler]
 async fn create(
-    LocalUser(user): LocalUser,
     State(ctx): State<AppContext>,
     Json(params): Json<ProjectParams>,
 ) -> Result<Response> {
-    match projects::Model::create_for_user(&ctx.db, &user, &params).await {
+    match projects::Model::create(&ctx.db, &params).await {
         Ok(project) => format::render().status(201).json(ProjectMutationResponse {
             message: "projects-toast-created".to_string(),
             project: ProjectSummary::from(&project),
@@ -125,12 +116,11 @@ async fn create(
 
 #[debug_handler]
 async fn update(
-    LocalUser(user): LocalUser,
     Path(uid): Path<Uuid>,
     State(ctx): State<AppContext>,
     Json(params): Json<ProjectParams>,
 ) -> Result<Response> {
-    match projects::Model::update_for_user(&ctx.db, uid, &user, &params).await {
+    match projects::Model::update(&ctx.db, uid, &params).await {
         Ok(project) => format::json(ProjectMutationResponse {
             message: "projects-toast-updated".to_string(),
             project: ProjectSummary::from(&project),
@@ -140,12 +130,8 @@ async fn update(
 }
 
 #[debug_handler]
-async fn destroy(
-    LocalUser(user): LocalUser,
-    Path(uid): Path<Uuid>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
-    match projects::Model::delete_for_user(&ctx.db, &ctx.storage, uid, &user).await {
+async fn destroy(Path(uid): Path<Uuid>, State(ctx): State<AppContext>) -> Result<Response> {
+    match projects::Model::delete(&ctx.db, &ctx.storage, uid).await {
         Ok(()) => format::json(MessageResponse {
             message: "projects-toast-deleted".to_string(),
         }),

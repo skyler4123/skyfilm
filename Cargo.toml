@@ -19,7 +19,7 @@ loco-rs = { version = "1.4", default-features = false }
 e2e = ["dep:thirtyfour"]
 
 [dependencies]
-loco-rs = { workspace = true , features = ["auth", "cli", "with-db", "cache_inmem", "worker", "db-sqlite", "compression", "generators", "mailer"] }
+loco-rs = { workspace = true , features = ["cli", "with-db", "cache_inmem", "worker", "db-sqlite", "compression", "generators"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 bytes = { version = "1" }
@@ -35,7 +35,6 @@ async-trait = { version = "0.1" }
 axum = { version = "0.8" }
 tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-regex = { version = "1.11" }
 migration = { path = "migration" }
 sea-orm = { version = "2.0", features = [
   "sqlx-sqlite",
@@ -53,7 +52,6 @@ tera = { version = "2" }
 # contract). Present for every db app; the SPA frontend consumes the exports,
 # and a headless app can still emit them for external consumers.
 ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }
-include_dir = { version = "0.7" }
 # view engine i18n
 fluent-templates = { version = "0.15", features = ["tera"] }
 unic-langid = { version = "0.9" }
@@ -90,6 +88,8 @@ serial_test = { version = "3.1.1" }
 insta = { version = "1.34", features = ["filters"] }
 # Builds multipart bodies for media upload request tests.
 axum-test = { version = "17" }
+# The styling guard scans templates for raw palette and inline color classes.
+regex = { version = "1.11" }
 # Rails-style test factories need faker data. Test-only.
 fake = "5.1"
 # Provider connection tests use a local mock HTTP server; CI never calls the

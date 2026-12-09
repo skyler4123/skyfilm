@@ -8,7 +8,7 @@ pub struct Migration;
 /// Give shots and shot versions their own folders, and link rendered outputs
 /// to the stored file they produced.
 ///
-/// SQLite cannot add a foreign key with `ALTER TABLE` through SeaORM's
+/// SQLite cannot add a foreign key with `ALTER TABLE` through `SeaORM`'s
 /// builder, but it does allow a nullable column with an inline `REFERENCES`
 /// clause. The columns start empty; Skyfilm is pre-release, so there is no
 /// backfill. The model hooks create the folders for new rows, and the render

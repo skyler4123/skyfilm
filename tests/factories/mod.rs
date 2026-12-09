@@ -23,12 +23,10 @@ pub mod assets;
 pub mod files;
 pub mod integrations;
 pub mod links;
-pub mod organizations;
-pub mod platform;
 pub mod presets;
 pub mod projects;
+pub mod render_adapter_configs;
 pub mod shots;
-pub mod users;
 
 /// A factory that persists one model.
 #[async_trait::async_trait]
@@ -66,11 +64,6 @@ pub fn fake_company() -> String {
     CompanyName().fake()
 }
 
-/// A unique fake email address.
-pub fn fake_email() -> String {
-    format!("user-{}@example.com", unique_suffix())
-}
-
 /// A short fake sentence.
 pub fn fake_sentence() -> String {
     Sentence(4..10).fake()
@@ -86,11 +79,6 @@ pub fn unique_suffix() -> String {
     Uuid::new_v4().simple().to_string()[..8].to_string()
 }
 
-/// A unique URL-safe slug with a human prefix.
-pub fn unique_slug(prefix: &str) -> String {
-    format!("{prefix}-{}", unique_suffix())
-}
-
 /// A small JSON object suitable for metadata columns.
 pub fn fake_json() -> serde_json::Value {
     serde_json::json!({ "source": "factory" })
@@ -101,11 +89,9 @@ pub mod prelude {
     pub use super::files::*;
     pub use super::integrations::*;
     pub use super::links::*;
-    pub use super::organizations::*;
-    pub use super::platform::*;
     pub use super::presets::*;
     pub use super::projects::*;
+    pub use super::render_adapter_configs::*;
     pub use super::shots::*;
-    pub use super::users::*;
     pub use super::{create_list, Factory};
 }

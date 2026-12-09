@@ -3,15 +3,9 @@ use loco_rs::testing::prelude::*;
 use serial_test::serial;
 use skyfilm::app::App;
 use skyfilm::dtos::projects::ProjectEnvelope;
-use skyfilm::models::{organizations, projects, scenes, shot_versions};
+use skyfilm::models::{projects, scenes, shot_versions};
 
 use crate::factories::prelude::*;
-
-async fn default_organization(ctx: &loco_rs::app::AppContext) -> organizations::Model {
-    organizations::Model::find_by_slug(&ctx.db, organizations::DEFAULT_SLUG)
-        .await
-        .expect("Init should create the default organization")
-}
 
 fn redirect_location(res: &axum_test::TestResponse) -> String {
     res.headers()
@@ -30,11 +24,9 @@ fn html_render_request(request: &axum_test::TestServer, url: &str) -> axum_test:
 
 #[tokio::test]
 #[serial]
-async fn project_dashboard_shell_has_no_records_and_json_is_scoped() {
+async fn project_dashboard_shell_has_no_records() {
     request::<App, _, _>(|request, ctx| async move {
-        let default_org = default_organization(&ctx).await;
         let apollo = project()
-            .for_organization(&default_org)
             .name("Hidden Apollo")
             .logline("A moon mission.")
             .create(&ctx.db)
@@ -113,23 +105,6 @@ async fn project_dashboard_shell_has_no_records_and_json_is_scoped() {
             Some("mock")
         );
         assert!(body.scenes[0].shots[0].versions[0].outputs.is_empty());
-
-        let other_organization = organization()
-            .name("Other Studio")
-            .create(&ctx.db)
-            .await
-            .expect("other organization");
-        let other_project = project()
-            .for_organization(&other_organization)
-            .name("Borealis")
-            .create(&ctx.db)
-            .await
-            .expect("other project");
-
-        let res = request
-            .get(&format!("/projects/{}.json", other_project.uid))
-            .await;
-        assert_eq!(res.status_code(), 404);
     })
     .await;
 }
@@ -138,9 +113,7 @@ async fn project_dashboard_shell_has_no_records_and_json_is_scoped() {
 #[serial]
 async fn scene_version_and_prompt_forms_redirect_and_persist() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
         let project = project()
-            .for_organization(&organization)
             .name("Form Apollo")
             .create(&ctx.db)
             .await
@@ -241,9 +214,7 @@ async fn scene_version_and_prompt_forms_redirect_and_persist() {
 #[serial]
 async fn render_form_waits_and_dashboard_json_shows_outputs() {
     request::<App, _, _>(|request, ctx| async move {
-        let organization = default_organization(&ctx).await;
         let project = project()
-            .for_organization(&organization)
             .name("Render Apollo")
             .create(&ctx.db)
             .await

@@ -104,8 +104,7 @@ and `.dark`. Nothing else.
    highly dynamic, follow [`SHELL_FIRST.md`](SHELL_FIRST.md): Tera owns the
    shell, JSON owns the page.
 7. **Wire real data.** No hardcoded mockup numbers. Empty, loading, and error
-   states are part of the page; keep the sign-in state for the future auth mode
-   (`LocalUser` does not produce 401s today).
+   states are part of the page.
 8. **Dark check.** If you need `dark:` for a color, a token is missing or a raw
    color slipped in. Fix the token, not the template.
 9. **Responsive check at 360 / 768 / 1280.** Tables become cards or scroll;
@@ -259,21 +258,6 @@ hiding them.
 
 Skyfilm uses inline Heroicons, so keep the element and classes; swap the SVG
 path. No icon font.
-
-### Sign-in required state
-
-Use the empty-state layout with a primary action that links to the sign-in
-page. This is what a Shell-First page renders when its protected JSON endpoint
-returns 401. In the current local stage app routes use `LocalUser`, so this
-state is dormant; keep it for the future auth mode.
-
-```html
-<div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center">
-  <h2 class="text-lg font-bold text-foreground">Sign in to see projects</h2>
-  <p class="mt-1 max-w-md text-sm text-muted-foreground">This page loads its records from a protected JSON endpoint.</p>
-  <a href="/login?return_to=/projects" class="…primary button…">Sign in</a>
-</div>
-```
 
 ### Loading state
 

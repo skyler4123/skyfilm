@@ -37,9 +37,9 @@ not, read it directly — it is a normal markdown file.
 1. **Generate, then edit.** `cargo loco generate <thing>` writes the file *and*
    the wiring. Rust has no autoloading; hand-wiring is how "the handler exists
    but 404s" happens.
-2. **Use the batteries.** This app already has an ORM, queue, scheduler, mailer,
-   task runner, storage, cache, and test harness. Adding a crate for something
-   Loco already does is the most common mistake.
+2. **Use the batteries.** This app already has an ORM, queue, scheduler, task
+   runner, storage, cache, and test harness. Adding a crate for something Loco
+   already does is the most common mistake.
 3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
    call a model method, and render.
 
@@ -51,22 +51,17 @@ dual-write migrations. Change the schema, delete the local SQLite file, and
 migrate from scratch. Migrations still define the schema and still run
 automatically.
 
-The data model keeps `organizations`, `organization_memberships`, and `users`
-for the long term. Today the server bootstraps one default organization, one
-default user (`user1@example.com` / `12341234`), and an owner membership through
-the **Init** initializer. Init runs on every start, creates only missing
-records, and is a no-op on the second start. Every project belongs to the
-default organization; the default user owns it through membership. Do not add a
-`projects.user_id` column for this.
+The app is deliberately ownerless: there are no `users`, `organizations`,
+`organization_memberships`, or authentication. Do not add them back for the
+local stage. Every project and integration is global; files and folders are
+addressed by public UID. Render adapter configs are project-specific or global.
+Read `docs/LOCAL_ONLY.md` before changing the data model.
 
-- App data routes use `LocalUser` from `src/controllers/extractors.rs`. It
-  always resolves the default user and deliberately ignores JWTs and cookies.
-- Keep `/login`, `/logout`, `/api/auth/*`, the login page/controller, and the
-  JWT extractors intact. They are the future auth path; do not delete or
-  "clean them up."
-- `/` redirects to `/projects`; the app has no sign-in gate in this stage.
-- Read `docs/INIT.md` before changing startup, user/organization models, or
-  project ownership.
+- App routes have no auth extractor and no user parameter.
+- `/` redirects to `/projects`; the app has no sign-in gate.
+- There is no login/logout route, JWT config, mailer, or user task.
+- Do not scope queries by an imagined owner. A missing record is a 404; there
+  is no membership check.
 
 ## Project constraints
 
@@ -151,19 +146,16 @@ action, and skeleton; a Stimulus page controller fetches the same route's JSON
 and composes the content area.
 
 - Use `respond_to` with `Format(respond_to)`; no duplicate `/api` controller.
-- The JSON endpoint is the data boundary. Scope every query by the resolved
-  user; in local mode that is the default user from Init. Never put records in
-  the HTML response.
+- The JSON endpoint is the data boundary. There is no owner or organization
+  scope: query the table directly. Never put records in the HTML response.
 - Extend `lib/page_controller.js`; implement `contentHTML()` and escape every
   value. Use URL templates from data attributes, not `pathname()`.
 - Keep the Skyfilm adaptation: no client cache, no `poll()`, no JS-rendered
   chrome, no Turbo.
-- The working demo is `/projects`; app routes use `LocalUser`, so no login is
-  needed. The login page and `skyfilm_token` remain for future auth. Generated
-  ts-rs types live in `assets/static/javascript/types/`.
-- Every Shell-First page needs loading, empty, and error states; keep the
-  401/sign-in branch as the future auth fallback. Each page needs request and
-  e2e coverage.
+- The working demo is `/projects`; app routes are unauthenticated by design.
+  Generated ts-rs types live in `assets/static/javascript/types/`.
+- Every Shell-First page needs loading, empty, and error states. Each page
+  needs request and e2e coverage.
 
 ## Before you call it done
 

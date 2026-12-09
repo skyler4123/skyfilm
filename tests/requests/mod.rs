@@ -1,11 +1,8 @@
 mod assets;
-mod auth;
 mod design;
 mod files;
 mod integrations;
 mod page;
-mod prepare_data;
 mod project_dashboard;
 mod projects;
-mod session;
 mod shot_versions;

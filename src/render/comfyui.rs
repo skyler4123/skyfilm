@@ -40,8 +40,8 @@ const VIDU_Q2_R2V_PROFILE: WorkflowProfile = WorkflowProfile {
 
 /// Render through a ComfyUI Cloud connection.
 ///
-/// The adapter resolves its credentials from the project organization's
-/// enabled `comfyui` integration. Renderer tuning still lives in the matching
+/// The adapter resolves its credentials from the enabled `comfyui`
+/// integration. Renderer tuning still lives in the matching
 /// `render_adapter_configs` row; this adapter only needs the endpoint and key.
 pub struct ComfyUiAdapter;
 
@@ -261,11 +261,7 @@ fn output_kind() -> String {
 }
 
 async fn resolve_connection(ctx: &AppContext, request: &RenderRequest) -> Result<Connection> {
-    let organization_id = request.organization_id.ok_or_else(|| {
-        Error::string("ComfyUI Cloud render requires the project to belong to an organization")
-    })?;
     let integration = integrations::Entity::find()
-        .filter(integrations::Column::OrganizationId.eq(organization_id))
         .filter(integrations::Column::ProviderKey.eq("comfyui"))
         .one(&ctx.db)
         .await?

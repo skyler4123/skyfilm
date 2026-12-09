@@ -8,7 +8,6 @@
   data-projects--index-member-url-template-value="{{ member_url_template }}"
   data-projects--index-project-url-template-value="/projects/{uid}"
   data-projects--index-assets-url-template-value="{{ assets_url_template }}"
-  data-projects--index-login-url-value="{{ login_url }}"
   data-testid="projects-page"
 >
   <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -326,9 +325,6 @@
   "projects-edit": {{ t(key="projects-edit", lang=locale) | json_encode() | safe }},
   "projects-open": {{ t(key="projects-open", lang=locale) | json_encode() | safe }},
   "projects-assets": {{ t(key="projects-assets", lang=locale) | json_encode() | safe }},
-  "projects-sign-in-title": {{ t(key="projects-sign-in-title", lang=locale) | json_encode() | safe }},
-  "projects-sign-in-body": {{ t(key="projects-sign-in-body", lang=locale) | json_encode() | safe }},
-  "projects-sign-in-action": {{ t(key="projects-sign-in-action", lang=locale) | json_encode() | safe }},
   "projects-total": {{ t(key="projects-total", lang=locale) | json_encode() | safe }},
   "projects-page": {{ t(key="projects-page", lang=locale) | json_encode() | safe }},
   "projects-previous": {{ t(key="projects-previous", lang=locale) | json_encode() | safe }},

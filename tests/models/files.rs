@@ -5,7 +5,6 @@ use loco_rs::prelude::*;
 use serial_test::serial;
 use skyfilm::app::App;
 use skyfilm::models::files::{self, FileUpload};
-use skyfilm::models::{organizations, users};
 
 use crate::factories::prelude::*;
 
@@ -16,12 +15,7 @@ const SAMPLE_PNG: &[u8] = include_bytes!("../../sample/image/sample.png");
 async fn upload_records_metadata_and_stores_the_blob() {
     let boot = boot_test::<App>().await.expect("test app");
     let ctx = &boot.app_context;
-    let organization = default_organization(&ctx.db).await;
-    let project = project()
-        .for_organization(&organization)
-        .create(&ctx.db)
-        .await
-        .expect("project");
+    let project = project().create(&ctx.db).await.expect("project");
     let folder = project
         .folder(&ctx.db)
         .await
@@ -74,14 +68,13 @@ async fn upload_records_metadata_and_stores_the_blob() {
     .expect("folder files");
     assert_eq!(listed.page.len(), 1);
 
-    let user = default_user(&ctx.db).await;
-    let (found, bytes) = files::Model::content_for_user(&ctx.db, &ctx.storage, file.uid, &user)
+    let (found, bytes) = files::Model::content(&ctx.db, &ctx.storage, file.uid)
         .await
         .expect("content should load");
     assert_eq!(found.id, file.id);
     assert_eq!(bytes, SAMPLE_PNG);
 
-    files::Model::delete_for_user(&ctx.db, &ctx.storage, file.uid, &user)
+    files::Model::delete(&ctx.db, &ctx.storage, file.uid)
         .await
         .expect("file should delete");
     assert!(
@@ -136,62 +129,10 @@ async fn folder_listing_filters_by_media_kind() {
 
 #[tokio::test]
 #[serial]
-async fn files_are_scoped_to_the_users_organizations() {
-    let boot = boot_test::<App>().await.expect("test app");
-    let ctx = &boot.app_context;
-    let user = default_user(&ctx.db).await;
-
-    let other_organization = organization()
-        .name("Other Studio")
-        .create(&ctx.db)
-        .await
-        .expect("other organization");
-    let project = project()
-        .for_organization(&other_organization)
-        .create(&ctx.db)
-        .await
-        .expect("project");
-    let folder = project
-        .folder(&ctx.db)
-        .await
-        .expect("folder query")
-        .expect("project folder");
-    let file = file()
-        .for_folder(&folder)
-        .create(&ctx.db)
-        .await
-        .expect("file metadata");
-
-    assert!(
-        files::Model::find_for_user(&ctx.db, file.uid, &user)
-            .await
-            .is_err(),
-        "a file in another organization must not be visible"
-    );
-    assert!(
-        files::Model::content_for_user(&ctx.db, &ctx.storage, file.uid, &user)
-            .await
-            .is_err()
-    );
-    assert!(
-        files::Model::delete_for_user(&ctx.db, &ctx.storage, file.uid, &user)
-            .await
-            .is_err()
-    );
-}
-
-#[tokio::test]
-#[serial]
 async fn deleting_a_project_removes_folder_files_and_blobs() {
     let boot = boot_test::<App>().await.expect("test app");
     let ctx = &boot.app_context;
-    let user = default_user(&ctx.db).await;
-    let organization = default_organization(&ctx.db).await;
-    let project = project()
-        .for_organization(&organization)
-        .create(&ctx.db)
-        .await
-        .expect("project");
+    let project = project().create(&ctx.db).await.expect("project");
     let folder = project
         .folder(&ctx.db)
         .await
@@ -211,7 +152,7 @@ async fn deleting_a_project_removes_folder_files_and_blobs() {
     .await
     .expect("upload should be recorded");
 
-    skyfilm::models::projects::Model::delete_for_user(&ctx.db, &ctx.storage, project.uid, &user)
+    skyfilm::models::projects::Model::delete(&ctx.db, &ctx.storage, project.uid)
         .await
         .expect("project should delete");
 
@@ -232,16 +173,4 @@ async fn deleting_a_project_removes_folder_files_and_blobs() {
         files::Model::find_by_uid(&ctx.db, file.uid).await.is_err(),
         "deleting a project should remove its file rows"
     );
-}
-
-async fn default_user(db: &DatabaseConnection) -> users::Model {
-    users::Model::find_by_email(db, users::DEFAULT_EMAIL)
-        .await
-        .expect("default local user")
-}
-
-async fn default_organization(db: &DatabaseConnection) -> organizations::Model {
-    organizations::Model::find_by_slug(db, organizations::DEFAULT_SLUG)
-        .await
-        .expect("default local organization")
 }

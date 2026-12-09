@@ -1,6 +1,5 @@
 use loco_rs::prelude::*;
 
-use crate::controllers::extractors::LocalUser;
 use crate::models::{projects, scenes};
 
 /// Create a scene, its first shot, and the shot's first version.
@@ -9,12 +8,11 @@ use crate::models::{projects, scenes};
 /// redirect back to the project dashboard.
 #[debug_handler]
 async fn create(
-    LocalUser(user): LocalUser,
     Path(project_uid): Path<Uuid>,
     State(ctx): State<AppContext>,
     Form(params): Form<scenes::SceneParams>,
 ) -> Result<Response> {
-    let project = projects::Model::find_for_user(&ctx.db, project_uid, &user).await?;
+    let project = projects::Model::find_by_uid(&ctx.db, project_uid).await?;
     let defaults = crate::render::RenderSettings::from_context(&ctx)?.new_version_defaults();
 
     match scenes::Model::create_with_shot_and_version_and_defaults(
