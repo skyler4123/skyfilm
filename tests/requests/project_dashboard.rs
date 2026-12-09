@@ -212,7 +212,7 @@ async fn scene_version_and_prompt_forms_redirect_and_persist() {
 
 #[tokio::test]
 #[serial]
-async fn render_form_waits_and_dashboard_json_shows_outputs() {
+async fn render_form_redirects_immediately_and_dashboard_json_shows_outputs() {
     request::<App, _, _>(|request, ctx| async move {
         let project = project()
             .name("Render Apollo")

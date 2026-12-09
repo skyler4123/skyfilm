@@ -1,4 +1,6 @@
+use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait, IntoActiveModel};
 use serial_test::serial;
+use skyfilm::models::{projects, scenes, shot_versions};
 use thirtyfour::prelude::*;
 
 use crate::harness::run_test;
@@ -93,6 +95,104 @@ async fn project_dashboard_creates_scene_renders_and_persists_outputs() {
     .await;
 }
 
+#[tokio::test]
+#[serial]
+async fn project_dashboard_polls_an_active_render_in_place() {
+    Box::pin(run_test(|driver, ctx| async move {
+        let db = &ctx.ctx.db;
+        let project = projects::Model::create(
+            db,
+            &projects::ProjectParams {
+                name: "Polling Apollo".to_string(),
+                logline: None,
+                status: None,
+            },
+        )
+        .await
+        .expect("project");
+
+        let (_, shot, version) = scenes::Model::create_with_shot_and_version(
+            db,
+            &project,
+            &scenes::SceneParams {
+                slugline: "INT. POLLING BAY - DAY".to_string(),
+                summary: None,
+            },
+        )
+        .await
+        .expect("scene");
+
+        // A second, pending version keeps an editable prompt on the page while
+        // the first one renders.
+        shot.create_next_version(db).await.expect("next version");
+
+        let mut active = version.clone().into_active_model();
+        active.status = ActiveValue::Set(shot_versions::STATUS_RENDERING.to_string());
+        active.progress = ActiveValue::Set(25);
+        active.external_job_id = ActiveValue::Set(Some("test-render".to_string()));
+        active.update(db).await.expect("rendering version");
+
+        driver
+            .goto(ctx.url(&format!("/projects/{}", project.uid)))
+            .await?;
+
+        wait_for_testid(&driver, "render-activity").await;
+
+        let status_selector = format!("#version-{} [data-testid='version-status']", version.uid);
+        let progress_selector =
+            format!("#version-{} [data-testid='version-progress']", version.uid);
+        assert!(wait_for_css(&driver, &status_selector)
+            .await
+            .text()
+            .await?
+            .contains("Rendering"));
+        wait_for_css(&driver, &progress_selector).await;
+
+        // An unsaved edit in another version must survive the status update.
+        wait_for_testid(&driver, "version-prompt")
+            .await
+            .send_keys("Unsaved next take")
+            .await?;
+
+        let mut completed = shot_versions::Entity::find_by_id(version.id)
+            .one(db)
+            .await
+            .expect("reload version")
+            .expect("version exists")
+            .into_active_model();
+        completed.status = ActiveValue::Set(shot_versions::STATUS_COMPLETED.to_string());
+        completed.progress = ActiveValue::Set(100);
+        completed.update(db).await.expect("completed version");
+
+        // The page polls on its own; no refresh or navigation is issued here.
+        assert!(wait_for_css_text(&driver, &status_selector, "Completed")
+            .await
+            .text()
+            .await?
+            .contains("Completed"));
+
+        let prompt = wait_for_testid(&driver, "version-prompt").await;
+        assert_eq!(
+            prompt.prop("value").await?.unwrap_or_default(),
+            "Unsaved next take",
+            "polling must not re-render other version forms"
+        );
+
+        let activity = driver
+            .query(By::Testid("render-activity"))
+            .nowait()
+            .single()
+            .await?;
+        assert!(
+            !activity.is_displayed().await?,
+            "the activity banner should disappear when no render is active"
+        );
+
+        Ok(())
+    }))
+    .await;
+}
+
 async fn create_project(driver: &WebDriver, name: &str) -> WebDriverResult<()> {
     let new_button = wait_for_testid(driver, "projects-new").await;
     new_button.wait_until().enabled().await?;
@@ -125,4 +225,30 @@ async fn wait_for_testid(driver: &WebDriver, testid: &str) -> WebElement {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     panic!("timed out waiting for data-testid={testid}");
+}
+
+async fn wait_for_css(driver: &WebDriver, selector: &str) -> WebElement {
+    for _ in 0..100 {
+        if let Ok(element) = driver.query(By::Css(selector)).nowait().single().await {
+            if element.is_displayed().await.unwrap_or(false) {
+                return element;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("timed out waiting for CSS selector {selector}");
+}
+
+async fn wait_for_css_text(driver: &WebDriver, selector: &str, text: &str) -> WebElement {
+    for _ in 0..100 {
+        if let Ok(element) = driver.query(By::Css(selector)).nowait().single().await {
+            if element.is_displayed().await.unwrap_or(false)
+                && element.text().await.unwrap_or_default().contains(text)
+            {
+                return element;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("timed out waiting for {selector} to contain {text}");
 }

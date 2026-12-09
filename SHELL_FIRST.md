@@ -385,7 +385,11 @@ The types are editor and review aids. The browser never imports `.ts` files.
    error panel has a retry.
 7. **Abort in-flight fetches on disconnect**, and guard
    `this.element.isConnected` after every await.
-8. **No `poll()`.** Tera guarantees the targets exist.
+8. **No general `poll()` for page data.** Tera guarantees the targets exist.
+   The one sanctioned exception is the project dashboard's render-status poll:
+   it runs only while a version is `queued`/`rendering`, stops on a terminal
+   state, and updates only that version card. Do not use it to refresh the
+   whole page.
 9. **No client cache until measured.** The shell is server-rendered; shared
    state is embedded or fetched explicitly.
 10. **Translations come from Fluent**, never hardcoded English in `contentHTML()`.
@@ -399,7 +403,8 @@ The types are editor and review aids. The browser never imports `.ts` files.
 
 ## 11. What not to port
 
-- `poll()` and the client-cache/localStorage version dance.
+- `poll()` for page data, and the client-cache/localStorage version dance. The
+  per-version render-status poll is the narrow exception described above.
 - A JS-rendered sidebar/header (`layoutHTML()`).
 - SweetAlert2 and Toastify; use native `<dialog>` and the small toast helper.
 - Rails path helpers; use data attributes with URL templates.

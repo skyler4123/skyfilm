@@ -1,5 +1,6 @@
 import BasePageController from "lib/page_controller.js"
 
+import { fetchJson } from "lib/api.js"
 import { escapeHtml } from "lib/html.js"
 import { t } from "lib/i18n.js"
 
@@ -59,6 +60,7 @@ export default class extends BasePageController {
     versionRenderUrlTemplate: String,
     assetsUrlTemplate: String,
     showError: Boolean,
+    renderPollInterval: { type: Number, default: 3000 },
   }
 
   // The page URL is the record URL; the shell only carries this template, so
@@ -82,17 +84,149 @@ export default class extends BasePageController {
 
     const scenes = this.pageData.scenes ?? []
     return `
+      ${this.renderActivityHTML()}
       ${this.showErrorHTML()}
       ${this.projectHeaderHTML(project)}
       ${this.newSceneHTML()}
       ${this.scenesHTML(scenes)}`
   }
 
+  disconnect() {
+    this.stopRenderPolling()
+    super.disconnect()
+  }
+
   afterRender() {
+    this.renderPollFailures = 0
+    this.scrollToHash()
+    this.scheduleRenderPoll()
+  }
+
+  scrollToHash() {
     const hash = window.location.hash.slice(1)
     if (!hash) return
 
     document.getElementById(hash)?.scrollIntoView({ block: "start" })
+  }
+
+  renderActivityHTML() {
+    return `
+      <div
+        data-render-activity
+        role="status"
+        hidden
+        data-testid="render-activity"
+        class="rounded-lg border border-info/20 bg-info/10 px-4 py-3 text-sm text-info"
+      >
+        <div class="flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 animate-spin" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          <span data-render-activity-text></span>
+        </div>
+      </div>`
+  }
+
+  scheduleRenderPoll() {
+    this.stopRenderPolling()
+    this.updateRenderActivity()
+
+    if (this.activeVersionCards().length === 0) return
+
+    this.renderPollTimer = window.setTimeout(
+      () => this.pollActiveRenders(),
+      this.renderPollIntervalValue,
+    )
+  }
+
+  stopRenderPolling() {
+    if (!this.renderPollTimer) return
+
+    window.clearTimeout(this.renderPollTimer)
+    this.renderPollTimer = null
+  }
+
+  async pollActiveRenders() {
+    this.renderPollTimer = null
+    const cards = this.activeVersionCards()
+    if (cards.length === 0) {
+      this.updateRenderActivity()
+      return
+    }
+
+    // A hidden tab should not keep hitting the local server.
+    if (document.hidden) {
+      this.scheduleRenderPoll()
+      return
+    }
+
+    await Promise.all(cards.map((card) => this.pollVersionCard(card)))
+    if (!this.element.isConnected) return
+
+    this.updateRenderActivity()
+    if (this.renderPollFailures >= 3) {
+      console.error("Could not refresh the render status")
+      return
+    }
+
+    this.scheduleRenderPoll()
+  }
+
+  async pollVersionCard(card) {
+    const versionUid = card.dataset.versionUid
+    const shotUid = card.dataset.shotUid
+    if (!versionUid || !shotUid) return
+
+    try {
+      const data = await fetchJson(this.versionUrl(shotUid, versionUid))
+      if (!this.element.isConnected || !card.isConnected) return
+
+      this.renderPollFailures = 0
+      this.applyVersionUpdate(card, data.shot_version)
+    } catch (error) {
+      if (error.name === "AbortError") return
+
+      this.renderPollFailures = (this.renderPollFailures ?? 0) + 1
+    }
+  }
+
+  applyVersionUpdate(card, version) {
+    if (!version) return
+
+    if (version.status === "queued" || version.status === "rendering") {
+      card.dataset.versionStatus = version.status
+
+      const badge = card.querySelector('[data-testid="version-status"]')
+      if (badge) badge.outerHTML = this.versionStatusBadge(version.status).trim()
+
+      const progress = card.querySelector('[data-testid="version-progress"]')
+      if (progress) {
+        progress.outerHTML = this.progressHTML(version.status, version.progress).trim()
+      }
+      return
+    }
+
+    // The job is terminal: replace only this card so other forms keep their
+    // unsaved input. The JSON summary has the same fields the card renders.
+    card.outerHTML = this.versionHTML({ uid: version.shot_uid }, version).trim()
+  }
+
+  activeVersionCards() {
+    return Array.from(this.element.querySelectorAll("[data-version-card]")).filter((card) =>
+      ["queued", "rendering"].includes(card.dataset.versionStatus),
+    )
+  }
+
+  updateRenderActivity() {
+    const activity = this.element.querySelector("[data-render-activity]")
+    if (!activity) return
+
+    const active = this.activeVersionCards().length > 0
+    activity.hidden = !active
+    if (!active) return
+
+    const label = activity.querySelector("[data-render-activity-text]")
+    if (label) label.textContent = t("project-dashboard-render-background")
   }
 
   showErrorHTML() {
@@ -270,7 +404,15 @@ export default class extends BasePageController {
       version.status === "queued" || version.status === "rendering"
 
     return `
-      <section id="version-${escapeHtml(version.uid)}" class="flex flex-col gap-4 rounded-lg border border-line bg-card p-4" data-testid="version-card">
+      <section
+        id="version-${escapeHtml(version.uid)}"
+        class="flex flex-col gap-4 rounded-lg border border-line bg-card p-4"
+        data-testid="version-card"
+        data-version-card
+        data-version-uid="${escapeHtml(version.uid)}"
+        data-version-status="${escapeHtml(version.status)}"
+        data-shot-uid="${escapeHtml(shot.uid)}"
+      >
         <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex flex-wrap items-center gap-2">
             <span class="inline-flex items-center rounded-md border border-line bg-muted px-2 py-1 text-xs font-semibold text-foreground">
@@ -293,7 +435,7 @@ export default class extends BasePageController {
           }
         </header>
 
-        ${inProgress ? this.progressHTML(version.progress) : ""}
+        ${inProgress ? this.progressHTML(version.status, version.progress) : ""}
         ${version.status === "failed" ? this.failedHTML(version.error_message) : ""}
         ${version.status === "completed" ? this.completedHTML() : ""}
         ${editable ? this.versionFormHTML(shot, version) : this.promptReadonlyHTML(version)}
@@ -310,12 +452,14 @@ export default class extends BasePageController {
       </span>`
   }
 
-  progressHTML(progress) {
+  progressHTML(status, progress) {
     const percent = Math.max(0, Math.min(100, Number(progress) || 0))
+    const label =
+      status === "queued" ? t("render-status-queued") : t("project-dashboard-rendering")
     return `
       <div class="flex flex-col gap-1.5" role="status" data-testid="version-progress">
         <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>${escapeHtml(t("project-dashboard-rendering"))}</span>
+          <span>${escapeHtml(label)}</span>
           <span class="tabular-nums text-foreground">${percent}%</span>
         </div>
         <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
