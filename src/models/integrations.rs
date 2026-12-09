@@ -55,49 +55,27 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Find one organization/provider connection.
+    /// Find one provider connection.
     ///
     /// # Errors
     /// Returns `ModelError::EntityNotFound` when the connection is not configured.
-    pub async fn find_for_organization(
+    pub async fn find_by_provider(
         db: &DatabaseConnection,
-        organization_id: i64,
         provider_key: &str,
     ) -> ModelResult<Self> {
         Entity::find()
-            .filter(Column::OrganizationId.eq(organization_id))
             .filter(Column::ProviderKey.eq(provider_key))
             .one(db)
             .await?
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Find one connection for the local user's first organization.
+    /// All configured provider connections, ordered by provider key.
     ///
     /// # Errors
-    /// Returns `ModelError::EntityNotFound` when the user has no organization or
-    /// the connection is not configured.
-    pub async fn find_for_user(
-        db: &DatabaseConnection,
-        user: &super::users::Model,
-        provider_key: &str,
-    ) -> ModelResult<Self> {
-        let organization_id = organization_id_for_user(db, user).await?;
-        Self::find_for_organization(db, organization_id, provider_key).await
-    }
-
-    /// Connections visible to the local user's first organization.
-    ///
-    /// # Errors
-    /// Returns `ModelError::EntityNotFound` when the user has no organization,
-    /// or a database error when the query fails.
-    pub async fn list_for_user(
-        db: &DatabaseConnection,
-        user: &super::users::Model,
-    ) -> ModelResult<Vec<Self>> {
-        let organization_id = organization_id_for_user(db, user).await?;
+    /// Returns a database error when the query fails.
+    pub async fn list(db: &DatabaseConnection) -> ModelResult<Vec<Self>> {
         Ok(Entity::find()
-            .filter(Column::OrganizationId.eq(organization_id))
             .order_by_asc(Column::ProviderKey)
             .all(db)
             .await?)
@@ -112,16 +90,13 @@ impl Model {
     /// # Errors
     /// Returns a not-found error for an unknown provider, a field error for an
     /// invalid endpoint or missing required field, or a database error.
-    pub async fn save_for_user(
+    pub async fn save(
         db: &DatabaseConnection,
-        user: &super::users::Model,
         provider_key: &str,
         params: &IntegrationParams,
     ) -> ModelResult<Self> {
         let provider = provider_for(provider_key).ok_or(ModelError::EntityNotFound)?;
-        let organization_id = organization_id_for_user(db, user).await?;
         let existing = Entity::find()
-            .filter(Column::OrganizationId.eq(organization_id))
             .filter(Column::ProviderKey.eq(provider_key))
             .one(db)
             .await?;
@@ -203,7 +178,6 @@ impl Model {
             Ok(active.update(db).await?)
         } else {
             Ok(ActiveModel {
-                organization_id: ActiveValue::Set(organization_id),
                 provider_key: ActiveValue::Set(provider_key.to_string()),
                 endpoint_url: ActiveValue::Set(endpoint_url),
                 credentials_json: ActiveValue::Set(credentials_json),
@@ -216,16 +190,12 @@ impl Model {
         }
     }
 
-    /// Delete a provider connection for the local user's first organization.
+    /// Delete a provider connection.
     ///
     /// # Errors
     /// Returns `ModelError::EntityNotFound` when the connection does not exist.
-    pub async fn delete_for_user(
-        db: &DatabaseConnection,
-        user: &super::users::Model,
-        provider_key: &str,
-    ) -> ModelResult<()> {
-        let integration = Self::find_for_user(db, user, provider_key).await?;
+    pub async fn delete(db: &DatabaseConnection, provider_key: &str) -> ModelResult<()> {
+        let integration = Self::find_by_provider(db, provider_key).await?;
         integration.into_active_model().delete(db).await?;
         Ok(())
     }
@@ -289,19 +259,6 @@ impl Model {
             config: self.config(),
         }
     }
-}
-
-async fn organization_id_for_user(
-    db: &DatabaseConnection,
-    user: &super::users::Model,
-) -> ModelResult<i64> {
-    super::organization_memberships::Entity::find()
-        .filter(super::organization_memberships::Column::UserId.eq(user.id))
-        .order_by_asc(super::organization_memberships::Column::Id)
-        .one(db)
-        .await?
-        .map(|membership| membership.organization_id)
-        .ok_or(ModelError::EntityNotFound)
 }
 
 fn set_or_remove(map: &mut HashMap<String, String>, key: &str, value: &str) {

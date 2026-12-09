@@ -15,7 +15,6 @@ impl MigrationTrait for Migration {
             &[
                 ("id", ColType::PkAuto),
                 ("uid", ColType::UuidUniq),
-                ("organization_id", ColType::BigIntegerNull),
                 ("name", ColType::String),
                 ("logline", ColType::TextNull),
                 ("default_fps", ColType::IntegerWithDefault(24)),
@@ -24,15 +23,8 @@ impl MigrationTrait for Migration {
                 ("status", ColType::StringWithDefault("draft".to_string())),
                 ("metadata_json", ColType::JsonNull),
             ],
-            &[("organizations?", "")],
+            &[],
         )
-        .await?;
-        m.create_index(index(
-            "idx_projects_organization_id",
-            "projects",
-            &["organization_id"],
-            false,
-        ))
         .await?;
 
         create_table(

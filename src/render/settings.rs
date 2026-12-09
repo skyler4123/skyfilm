@@ -192,7 +192,7 @@ mod tests {
 }
 
 /// Mock renderer tuning. An adapter config's `config_json` can override these
-/// per project or organization.
+/// per project or globally.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct MockSettings {

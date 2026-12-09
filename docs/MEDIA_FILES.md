@@ -119,7 +119,7 @@ rows remain.
 ## Project lifecycle
 
 - Creating a project inserts its root folder and the system `Shots` folder in
-  `Project`'s `after_save` hook. `Project::create_for_user` already runs inside
+  `Project`'s `after_save` hook. `Project::create` already runs inside
   a transaction, so the project and folders commit together.
 - Creating a shot inserts `Files/Shots/{shot.code}` in the shot's `after_save`
   hook. Creating a shot version inserts `.../v{version_number}` in the
@@ -139,8 +139,8 @@ backfilling. A folder request for such a project returns 404.
 
 ## Pages and API
 
-All routes use the local default user and the same organization scoping as
-projects. A project or file outside the user's organizations returns 404.
+Routes have no auth or owner scope. A missing project or file returns 404;
+there is no membership check.
 
 ### Assets pages
 
@@ -307,8 +307,7 @@ already deleted. The response is:
 - `image/svg+xml` is rejected because SVG is an active document and would be
   served inline from the app origin.
 - Content is served with `nosniff`, so an image cannot be interpreted as HTML.
-- Access is always checked through the folder, project, and organization
-  membership before storage is touched.
+- File access resolves the folder and project by UID before storage is touched.
 
 ## Tests
 
@@ -320,7 +319,7 @@ already deleted. The response is:
 - multi-file upload, image/video resolution metadata, and audio null metadata
 - upload, list, download, and delete for the staged PNG, JPEG, WebP, MP3,
   and MP4 samples
-- pagination, validation errors, and organization scoping
+- pagination and validation errors
 - project deletion removing metadata and blobs from nested folders
 - the automatic `Shots/{code}/v{n}` folder hierarchy
 - server-side filtering by media kind

@@ -42,7 +42,6 @@ pub(crate) fn field_error(field: &str, code: &str) -> ModelError {
     );
     ModelError::Validation(ModelValidationErrors { errors })
 }
-pub mod action_usage_events;
 pub mod asset_versions;
 pub mod asset_versions_shot_versions_link;
 pub mod assets;
@@ -52,9 +51,6 @@ pub mod camera_presets;
 pub mod files;
 pub mod folders;
 pub mod integrations;
-pub mod organization_memberships;
-pub mod organizations;
-pub mod production_events;
 pub mod projects;
 pub mod prompt_preset_versions;
 pub mod prompt_presets;
@@ -66,5 +62,3 @@ pub mod shot_version_outputs_shot_versions_link;
 pub mod shot_versions;
 pub mod shots;
 pub mod shots_script_elements_link;
-pub mod storage_usage_snapshots;
-pub mod users;

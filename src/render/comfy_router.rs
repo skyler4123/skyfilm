@@ -208,11 +208,7 @@ struct Connection {
 }
 
 async fn resolve_connection(ctx: &AppContext, request: &RenderRequest) -> Result<Connection> {
-    let organization_id = request.organization_id.ok_or_else(|| {
-        Error::string("Comfy Router render requires the project to belong to an organization")
-    })?;
     let integration = integrations::Entity::find()
-        .filter(integrations::Column::OrganizationId.eq(organization_id))
         .filter(integrations::Column::ProviderKey.eq("comfyui"))
         .one(&ctx.db)
         .await?

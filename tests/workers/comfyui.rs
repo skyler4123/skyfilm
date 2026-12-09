@@ -3,7 +3,7 @@ use std::path::Path;
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
 use skyfilm::app::App;
-use skyfilm::models::{organizations, shot_versions};
+use skyfilm::models::shot_versions;
 use skyfilm::render;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -17,10 +17,6 @@ const SAMPLE_VIDEO: &[u8] = include_bytes!("../../sample/video/sample.mp4");
 async fn comfyui_render_uploads_submits_polls_and_stores_the_video() {
     let boot = boot_test::<App>().await.expect("test app");
     let ctx = &boot.app_context;
-    let organization = organizations::Model::find_by_slug(&ctx.db, organizations::DEFAULT_SLUG)
-        .await
-        .expect("default organization");
-
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/api/upload/image"))
@@ -87,7 +83,6 @@ async fn comfyui_render_uploads_submits_polls_and_stores_the_video() {
         .await;
 
     integration()
-        .for_organization(&organization)
         .endpoint_url(server.uri())
         .api_key("test-api-key-1234")
         .create(&ctx.db)
@@ -95,7 +90,6 @@ async fn comfyui_render_uploads_submits_polls_and_stores_the_video() {
         .expect("integration");
 
     let project = project()
-        .for_organization(&organization)
         .name("Cloud Render")
         .create(&ctx.db)
         .await

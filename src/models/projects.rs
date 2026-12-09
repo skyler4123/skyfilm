@@ -80,8 +80,8 @@ pub struct ProjectWithCounts {
     pub completed_shot_count: u64,
 }
 
-/// Per-status totals for the filter tabs. Always scoped to the current user,
-/// and deliberately independent of the active search/filter.
+/// Per-status totals for the filter tabs. Deliberately independent of the
+/// active search/filter.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct ProjectStatusCounts {
     pub all: u64,
@@ -232,9 +232,9 @@ impl ActiveModelBehavior for ActiveModel {
     /// Create the project's root folder and the system `Shots` folder as part
     /// of the same insert.
     ///
-    /// `SeaORM` runs this inside the transaction used by `create_for_user`, so
-    /// a project can never commit without its folders. The partial unique index
-    /// on root folders backs the same invariant in the database.
+    /// `SeaORM` runs this inside the transaction used by `create`, so a project
+    /// can never commit without its folders. The partial unique index on root
+    /// folders backs the same invariant in the database.
     async fn after_save<C>(model: Model, db: &C, insert: bool) -> std::result::Result<Model, DbErr>
     where
         C: ConnectionTrait,
@@ -271,7 +271,7 @@ impl Model {
         model.ok_or(ModelError::EntityNotFound)
     }
 
-    /// A page of project cards owned by organizations the user belongs to.
+    /// A page of project cards.
     ///
     /// Counts are aggregated in bulk, not per project. The result is sorted and
     /// sliced in Rust so the shot-count sort can use the same aggregates. This
@@ -280,9 +280,8 @@ impl Model {
     /// # Errors
     /// Returns a validation error for an invalid status/sort, or a database
     /// error when a query fails.
-    pub async fn list_for_user(
+    pub async fn list(
         db: &DatabaseConnection,
-        user: &super::users::Model,
         list_query: &ProjectsListQuery,
     ) -> ModelResult<ProjectListResult> {
         let status_filter = list_query.status_filter()?;
@@ -290,28 +289,7 @@ impl Model {
         let page = list_query.page();
         let page_size = list_query.page_size();
 
-        let organization_ids = super::organization_memberships::Entity::find()
-            .filter(super::organization_memberships::Column::UserId.eq(user.id))
-            .all(db)
-            .await?
-            .into_iter()
-            .map(|membership| membership.organization_id)
-            .collect::<Vec<_>>();
-
-        if organization_ids.is_empty() {
-            return Ok(ProjectListResult {
-                items: Vec::new(),
-                counts: ProjectStatusCounts::default(),
-                meta: PagerMeta {
-                    page,
-                    page_size,
-                    total_pages: 0,
-                    total_items: 0,
-                },
-            });
-        }
-
-        let base_condition = Condition::all().add(Column::OrganizationId.is_in(organization_ids));
+        let base_condition = Condition::all();
         let counts = status_counts(db, base_condition.clone()).await?;
 
         let mut condition = base_condition;
@@ -406,36 +384,11 @@ impl Model {
         })
     }
 
-    /// Finds one project only when the user belongs to its organization.
-    ///
-    /// # Errors
-    /// Returns `ModelError::EntityNotFound` for a missing project or a
-    /// project outside the user's organizations.
-    pub async fn find_for_user(
-        db: &DatabaseConnection,
-        uid: Uuid,
-        user: &super::users::Model,
-    ) -> ModelResult<Self> {
-        let project = Self::find_by_uid(db, uid).await?;
-        let organization_id = project.organization_id.ok_or(ModelError::EntityNotFound)?;
-
-        super::organization_memberships::Model::find_by_pair(db, organization_id, user.id).await?;
-        Ok(project)
-    }
-
-    /// Creates a project for the user's first organization.
-    ///
-    /// If the user has no organization yet, this creates a personal one and
-    /// makes the user its owner, then creates the project in the same
-    /// transaction.
+    /// Creates a project and its folders in one transaction.
     ///
     /// # Errors
     /// Returns a validation error for invalid params, or a database error.
-    pub async fn create_for_user(
-        db: &DatabaseConnection,
-        user: &super::users::Model,
-        params: &ProjectParams,
-    ) -> ModelResult<Self> {
+    pub async fn create(db: &DatabaseConnection, params: &ProjectParams) -> ModelResult<Self> {
         let name = params.name.trim();
         if name.is_empty() {
             return Err(crate::models::field_error("name", "required"));
@@ -455,39 +408,7 @@ impl Model {
         validate_status(status)?;
 
         let txn = db.begin().await?;
-        let membership = super::organization_memberships::Entity::find()
-            .filter(super::organization_memberships::Column::UserId.eq(user.id))
-            .order_by_asc(super::organization_memberships::Column::Id)
-            .one(&txn)
-            .await?;
-
-        let organization_id = if let Some(membership) = membership {
-            membership.organization_id
-        } else {
-            let organization = super::organizations::ActiveModel {
-                name: ActiveValue::Set(format!("{}'s studio", user.name)),
-                slug: ActiveValue::Set(format!("studio-{}", user.pid.simple())),
-                plan_tier: ActiveValue::Set("free".to_string()),
-                status: ActiveValue::Set("active".to_string()),
-                ..Default::default()
-            }
-            .insert(&txn)
-            .await?;
-
-            super::organization_memberships::ActiveModel {
-                organization_id: ActiveValue::Set(organization.id),
-                user_id: ActiveValue::Set(user.id),
-                role: ActiveValue::Set("owner".to_string()),
-                ..Default::default()
-            }
-            .insert(&txn)
-            .await?;
-
-            organization.id
-        };
-
         let project = ActiveModel {
-            organization_id: ActiveValue::Set(Some(organization_id)),
             name: ActiveValue::Set(name.to_string()),
             logline: ActiveValue::Set(logline.map(str::to_string)),
             status: ActiveValue::Set(status.to_string()),
@@ -500,18 +421,17 @@ impl Model {
         Ok(project)
     }
 
-    /// Updates a project the user owns through organization membership.
+    /// Updates a project.
     ///
     /// # Errors
     /// Returns a validation error for invalid params, `EntityNotFound` when
-    /// the project is not visible to the user, or a database error.
-    pub async fn update_for_user(
+    /// the project does not exist, or a database error.
+    pub async fn update(
         db: &DatabaseConnection,
         uid: Uuid,
-        user: &super::users::Model,
         params: &ProjectParams,
     ) -> ModelResult<Self> {
-        let project = Self::find_for_user(db, uid, user).await?;
+        let project = Self::find_by_uid(db, uid).await?;
         let name = params.name.trim();
         if name.is_empty() {
             return Err(crate::models::field_error("name", "required"));
@@ -541,22 +461,17 @@ impl Model {
         Ok(active.update(db).await?)
     }
 
-    /// Deletes a project the user owns through organization membership.
+    /// Deletes a project and its stored media.
     ///
     /// Stored media blobs from the project's entire folder tree are removed
     /// before the project row. The folder and file rows are removed by the
     /// database foreign-key cascade.
     ///
     /// # Errors
-    /// Returns `EntityNotFound` when the project is not visible to the user,
-    /// or a storage/database error.
-    pub async fn delete_for_user(
-        db: &DatabaseConnection,
-        storage: &Storage,
-        uid: Uuid,
-        user: &super::users::Model,
-    ) -> ModelResult<()> {
-        let project = Self::find_for_user(db, uid, user).await?;
+    /// Returns `EntityNotFound` when the project does not exist, or a
+    /// storage/database error.
+    pub async fn delete(db: &DatabaseConnection, storage: &Storage, uid: Uuid) -> ModelResult<()> {
+        let project = Self::find_by_uid(db, uid).await?;
 
         for file in super::files::Model::list_for_project(db, project.id).await? {
             storage
@@ -580,20 +495,6 @@ impl Model {
         Ok(super::folders::Entity::find()
             .filter(super::folders::Column::ProjectId.eq(self.id))
             .filter(super::folders::Column::ParentId.is_null())
-            .one(db)
-            .await?)
-    }
-
-    /// The organization that owns this project, when scoped to one.
-    ///
-    /// # Errors
-    /// Returns a database error when the query fails.
-    pub async fn organization(
-        &self,
-        db: &DatabaseConnection,
-    ) -> ModelResult<Option<super::organizations::Model>> {
-        Ok(self
-            .find_related(super::organizations::Entity)
             .one(db)
             .await?)
     }
@@ -734,48 +635,6 @@ impl Model {
     ) -> ModelResult<Vec<super::render_adapter_configs::Model>> {
         Ok(self
             .find_related(super::render_adapter_configs::Entity)
-            .all(db)
-            .await?)
-    }
-
-    /// Production events recorded for this project.
-    ///
-    /// # Errors
-    /// Returns a database error when the query fails.
-    pub async fn production_events(
-        &self,
-        db: &DatabaseConnection,
-    ) -> ModelResult<Vec<super::production_events::Model>> {
-        Ok(self
-            .find_related(super::production_events::Entity)
-            .all(db)
-            .await?)
-    }
-
-    /// Storage usage snapshots for this project.
-    ///
-    /// # Errors
-    /// Returns a database error when the query fails.
-    pub async fn storage_usage_snapshots(
-        &self,
-        db: &DatabaseConnection,
-    ) -> ModelResult<Vec<super::storage_usage_snapshots::Model>> {
-        Ok(self
-            .find_related(super::storage_usage_snapshots::Entity)
-            .all(db)
-            .await?)
-    }
-
-    /// Action usage events for this project.
-    ///
-    /// # Errors
-    /// Returns a database error when the query fails.
-    pub async fn action_usage_events(
-        &self,
-        db: &DatabaseConnection,
-    ) -> ModelResult<Vec<super::action_usage_events::Model>> {
-        Ok(self
-            .find_related(super::action_usage_events::Entity)
             .all(db)
             .await?)
     }

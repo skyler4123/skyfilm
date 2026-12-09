@@ -4,7 +4,7 @@ use loco_rs::testing::prelude::*;
 use serial_test::serial;
 use skyfilm::app::App;
 use skyfilm::integrations::ConnectionReport;
-use skyfilm::models::{integrations, organizations, users};
+use skyfilm::models::integrations;
 
 use crate::factories::prelude::*;
 
@@ -20,27 +20,16 @@ fn connection_params(api_key: Option<&str>) -> integrations::IntegrationParams {
 
 #[tokio::test]
 #[serial]
-async fn saves_updates_and_scopes_integrations() {
+async fn saves_updates_and_lists_integrations() {
     let boot = boot_test::<App>()
         .await
         .expect("Failed to boot test application");
     let db = &boot.app_context.db;
-    let default_organization = organizations::Model::find_by_slug(db, organizations::DEFAULT_SLUG)
-        .await
-        .expect("default organization");
-    let user = users::Model::find_by_email(db, users::DEFAULT_EMAIL)
-        .await
-        .expect("default user");
 
-    let saved_connection = integrations::Model::save_for_user(
-        db,
-        &user,
-        "comfyui",
-        &connection_params(Some("test-api-key-1234")),
-    )
-    .await
-    .expect("save integration");
-    assert_eq!(saved_connection.organization_id, default_organization.id);
+    let saved_connection =
+        integrations::Model::save(db, "comfyui", &connection_params(Some("test-api-key-1234")))
+            .await
+            .expect("save integration");
     assert!(saved_connection.enabled);
     assert_eq!(
         saved_connection
@@ -62,9 +51,8 @@ async fn saves_updates_and_scopes_integrations() {
     assert!(saved.last_health_checked_at.is_some());
 
     // Saving only the enabled flag should not clear the key or the health.
-    let disabled = integrations::Model::save_for_user(
+    let disabled = integrations::Model::save(
         db,
-        &user,
         "comfyui",
         &integrations::IntegrationParams {
             endpoint_url: None,
@@ -83,14 +71,10 @@ async fn saves_updates_and_scopes_integrations() {
     assert_eq!(disabled.last_health_status.as_deref(), Some("error"));
 
     // Replacing the key is a connection change and clears stale health.
-    let replaced = integrations::Model::save_for_user(
-        db,
-        &user,
-        "comfyui",
-        &connection_params(Some("test-api-key-5678")),
-    )
-    .await
-    .expect("replace key");
+    let replaced =
+        integrations::Model::save(db, "comfyui", &connection_params(Some("test-api-key-5678")))
+            .await
+            .expect("replace key");
     assert_eq!(
         replaced.credentials().get("api_key").map(String::as_str),
         Some("test-api-key-5678")
@@ -100,43 +84,36 @@ async fn saves_updates_and_scopes_integrations() {
     assert!(replaced.last_health_checked_at.is_none());
 
     assert_eq!(
-        integrations::Model::list_for_user(db, &user)
+        integrations::Model::list(db)
             .await
             .expect("list integrations")
             .len(),
         1,
-        "saving twice must update the same organization/provider row"
+        "saving twice must update the same provider row"
     );
 
-    let other = organization()
-        .name("Other Studio")
-        .create(db)
-        .await
-        .expect("other organization");
     integration()
-        .for_organization(&other)
+        .provider_key("other")
         .endpoint_url("https://other.example.com")
         .api_key("other-key-1234")
         .create(db)
         .await
         .expect("other integration");
     assert_eq!(
-        integrations::Model::list_for_user(db, &user)
+        integrations::Model::list(db)
             .await
-            .expect("scoped integrations")
+            .expect("all integrations")
             .len(),
-        1,
-        "integrations in another organization must stay invisible"
+        2,
+        "every provider connection is global"
     );
 
-    integrations::Model::delete_for_user(db, &user, "comfyui")
+    integrations::Model::delete(db, "comfyui")
         .await
         .expect("delete integration");
-    assert!(
-        integrations::Model::find_for_organization(db, default_organization.id, "comfyui")
-            .await
-            .is_err()
-    );
+    assert!(integrations::Model::find_by_provider(db, "comfyui")
+        .await
+        .is_err());
 }
 
 #[tokio::test]
@@ -146,26 +123,16 @@ async fn rejects_unknown_providers_missing_keys_and_invalid_endpoints() {
         .await
         .expect("Failed to boot test application");
     let db = &boot.app_context.db;
-    let user = users::Model::find_by_email(db, users::DEFAULT_EMAIL)
-        .await
-        .expect("default user");
 
-    let unknown = integrations::Model::save_for_user(
-        db,
-        &user,
-        "unknown",
-        &connection_params(Some("test-key-1234")),
-    )
-    .await;
+    let unknown =
+        integrations::Model::save(db, "unknown", &connection_params(Some("test-key-1234"))).await;
     assert!(unknown.is_err(), "unknown providers must be rejected");
 
-    let missing_key =
-        integrations::Model::save_for_user(db, &user, "comfyui", &connection_params(None)).await;
+    let missing_key = integrations::Model::save(db, "comfyui", &connection_params(None)).await;
     assert!(missing_key.is_err(), "the API key is required");
 
-    let invalid_endpoint = integrations::Model::save_for_user(
+    let invalid_endpoint = integrations::Model::save(
         db,
-        &user,
         "comfyui",
         &integrations::IntegrationParams {
             endpoint_url: Some("not a url".to_string()),

@@ -10,7 +10,6 @@
   data-assets--folder-folders-url-template-value="{{ folders_url_template }}"
   data-assets--folder-project-assets-url-value="{{ project_assets_url }}"
   data-assets--folder-assets-url-value="{{ assets_url }}"
-  data-assets--folder-login-url-value="{{ login_url }}"
   data-testid="assets-folder-page"
 >
   <header class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -188,10 +187,7 @@
   "assets-errors-name-required": {{ t(key="assets-errors-name-required", lang=locale) | json_encode() | safe }},
   "assets-errors-name-too_long": {{ t(key="assets-errors-name-too_long", lang=locale) | json_encode() | safe }},
   "assets-errors-name-taken": {{ t(key="assets-errors-name-taken", lang=locale) | json_encode() | safe }},
-  "assets-errors-generic": {{ t(key="assets-errors-generic", lang=locale) | json_encode() | safe }},
-  "assets-sign-in-title": {{ t(key="assets-sign-in-title", lang=locale) | json_encode() | safe }},
-  "assets-sign-in-body": {{ t(key="assets-sign-in-body", lang=locale) | json_encode() | safe }},
-  "assets-sign-in-action": {{ t(key="assets-sign-in-action", lang=locale) | json_encode() | safe }}
+  "assets-errors-generic": {{ t(key="assets-errors-generic", lang=locale) | json_encode() | safe }}
 }
 </script>
 {% endblock %}

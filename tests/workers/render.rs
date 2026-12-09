@@ -14,15 +14,7 @@ use crate::factories::prelude::*;
 async fn mock_render_stores_files_in_the_version_folder_and_links_outputs() {
     let boot = boot_test::<App>().await.expect("test app");
     let ctx = &boot.app_context;
-    let organization = skyfilm::models::organizations::Model::find_by_slug(
-        &ctx.db,
-        skyfilm::models::organizations::DEFAULT_SLUG,
-    )
-    .await
-    .expect("default organization");
-
     let project = project()
-        .for_organization(&organization)
         .name("Render Apollo")
         .create(&ctx.db)
         .await
@@ -115,13 +107,7 @@ async fn mock_render_stores_files_in_the_version_folder_and_links_outputs() {
     assert_eq!(folder.files(&ctx.db).await.expect("files").len(), 3);
     assert_eq!(version.outputs(&ctx.db).await.expect("outputs").len(), 3);
 
-    let user = skyfilm::models::users::Model::find_by_email(
-        &ctx.db,
-        skyfilm::models::users::DEFAULT_EMAIL,
-    )
-    .await
-    .expect("default user");
-    skyfilm::models::projects::Model::delete_for_user(&ctx.db, &ctx.storage, project.uid, &user)
+    skyfilm::models::projects::Model::delete(&ctx.db, &ctx.storage, project.uid)
         .await
         .expect("project delete");
 

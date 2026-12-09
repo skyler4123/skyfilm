@@ -19,8 +19,7 @@ use tokio::task::JoinHandle;
 /// The regular Loco request tests use `axum_test`, which never binds a
 /// socket. A browser needs a real listener, so system tests boot the same
 /// router and serve it here. Keeping the app in-process also means tests keep
-/// the real [`AppContext`] and can seed or assert against the database and
-/// mailer later.
+/// the real [`AppContext`] and can seed or assert against the database.
 struct TestApp {
     ctx: AppContext,
     base_url: String,

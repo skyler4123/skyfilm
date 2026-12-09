@@ -1,6 +1,5 @@
 import BasePageController from "lib/page_controller.js"
 
-import { ApiError } from "lib/api.js"
 import { escapeHtml } from "lib/html.js"
 import { t } from "lib/i18n.js"
 
@@ -59,28 +58,7 @@ export default class extends BasePageController {
     versionUrlTemplate: String,
     versionRenderUrlTemplate: String,
     assetsUrlTemplate: String,
-    loginUrl: String,
     showError: Boolean,
-  }
-
-  connect() {
-    this.unauthorized = false
-    super.connect()
-  }
-
-  renderContent() {
-    this.unauthorized = false
-    super.renderContent()
-  }
-
-  renderError(error) {
-    if (error instanceof ApiError && error.status === 401) {
-      this.unauthorized = true
-      this.contentTarget.innerHTML = this.signInHTML()
-      return
-    }
-
-    super.renderError(error)
   }
 
   // The page URL is the record URL; the shell only carries this template, so
@@ -510,16 +488,5 @@ export default class extends BasePageController {
       (url, [key, value]) => url.replace(`{${key}}`, encodeURIComponent(value)),
       template,
     )
-  }
-
-  signInHTML() {
-    return `
-      <div class="flex flex-col items-center justify-center rounded-xl border border-line bg-card px-6 py-12 text-center" data-testid="project-sign-in">
-        <h2 class="text-lg font-bold text-foreground">${escapeHtml(t("projects-sign-in-title"))}</h2>
-        <p class="mt-1 max-w-md text-sm text-muted-foreground">${escapeHtml(t("projects-sign-in-body"))}</p>
-        <a href="${escapeHtml(this.loginUrlValue)}" class="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="project-sign-in-link">
-          ${escapeHtml(t("projects-sign-in-action"))}
-        </a>
-      </div>`
   }
 }
