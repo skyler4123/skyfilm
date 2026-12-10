@@ -91,7 +91,6 @@ settings:
     default_workflow_profile: wan2_7_r2v
     poll_interval_ms: 5000
     timeout_ms: 600000
-    wait_for_terminal_ms: 180000
     mock:
       delay_ms: 2000
       fail: false

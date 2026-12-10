@@ -172,7 +172,6 @@ settings:
     default_workflow_profile: wan2_7_r2v
     poll_interval_ms: 5000
     timeout_ms: 600000
-    wait_for_terminal_ms: 180000
     mock:
       delay_ms: 2000
       fail: false
@@ -180,10 +179,8 @@ settings:
 
 `config/test.yaml` uses the Mock adapter and sets the delay and poll interval to
 `0` so `ForegroundBlocking` worker tests complete immediately and the default
-test suite never calls a network provider. `wait_for_terminal_ms` is how long a
-browser render form waits for a terminal state before redirecting; the worker
-keeps running after that. Router renders can take about a minute, so development
-waits three minutes.
+test suite never calls a network provider. Router renders can take about a
+minute; the browser never waits for them.
 
 ## Comfy Router adapter
 
@@ -256,17 +253,16 @@ rejects an unsupported adapter, an in-progress version, and a completed version
 with a 422 field error. Routes have no auth or owner scope.
 
 The project dashboard posts its Render form to the same route. A browser request
-(`Accept: text/html`) gets a `303` back to `/projects/{uid}` and waits up to
-`settings.render.wait_for_terminal_ms` for the worker, so a quick render is
-visible after the full page reload. A cloud render that takes longer continues
-in the worker; refreshing the dashboard shows its final state. A JSON request
-keeps the `202` response and returns immediately. The dashboard page itself is
-Shell-First: the Stimulus controller only reads `GET /projects/{uid}.json`, and
-all mutations are plain form posts followed by a full reload.
-
-The folder itself is visible through the existing Assets routes. A render can
-be started and its progress followed with JSON requests; no frontend work is
-required for the backend feature.
+(`Accept: text/html`) gets a `303` back to `/projects/{uid}` as soon as the job
+is queued; the handler never waits for the worker. The dashboard polls
+`GET /projects/{uid}/shots/{shot_uid}/versions/{version_uid}` for each active
+version until it reaches `completed` or `failed`, updating only that version
+card. The artist can keep adding scenes and editing other prompts while the
+render runs. A JSON request keeps the `202` response and returns immediately.
+The dashboard page itself is Shell-First: the Stimulus controller reads
+`GET /projects/{uid}.json`, and all mutations are plain form posts followed by
+a full reload. The per-version render poll is the one sanctioned polling loop;
+it is not a general page-data refresh.
 
 ## Failure and idempotency
 
@@ -296,6 +292,10 @@ required for the backend feature.
   new version switches renderers.
 - `tests/requests/shot_versions.rs` covers trigger, status/show, scoping,
   unsupported adapters, and in-progress/completed rejection.
+- `tests/requests/project_dashboard.rs` covers the immediate browser redirect
+  and the dashboard JSON contract.
+- `tests/system/project_dashboard.rs` covers the browser render flow and the
+  in-place status poll while another version's prompt is being edited.
 - `tests/requests/assets.rs` covers the folder JSON `kind` filter.
 
 ## Adding a real adapter

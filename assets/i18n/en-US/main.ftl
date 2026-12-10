@@ -164,6 +164,7 @@ project-dashboard-renderer = Renderer
 project-dashboard-save = Save version
 project-dashboard-render = Render
 project-dashboard-rendering = Rendering
+project-dashboard-render-background = A render is running in the background. You can keep editing other scenes and prompts.
 project-dashboard-completed-hint = This version is complete. Create a new version to render again.
 project-dashboard-failed = Render failed
 project-dashboard-outputs = Results

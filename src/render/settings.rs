@@ -14,9 +14,6 @@ pub struct RenderSettings {
     pub poll_interval_ms: u64,
     /// Maximum time a render may stay in progress before it is failed.
     pub timeout_ms: u64,
-    /// How long a browser render form waits for a terminal state before
-    /// redirecting back to the dashboard. The worker keeps running after this.
-    pub wait_for_terminal_ms: u64,
     pub mock: MockSettings,
 }
 
@@ -27,7 +24,6 @@ impl Default for RenderSettings {
             default_workflow_profile: None,
             poll_interval_ms: 250,
             timeout_ms: 600_000,
-            wait_for_terminal_ms: 10_000,
             mock: MockSettings::default(),
         }
     }

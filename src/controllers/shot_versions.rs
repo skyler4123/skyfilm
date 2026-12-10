@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use loco_rs::prelude::*;
 
 use crate::controllers::errors::model_error_response;
@@ -58,9 +56,10 @@ async fn update_version(
 
 /// Queue one shot version for rendering.
 ///
-/// JSON clients still receive `202` with the version summary. A browser form
-/// redirects back to the dashboard, which refreshes itself while the worker is
-/// running.
+/// The worker owns the job; this handler never waits for it. JSON clients
+/// receive `202` with the version summary. A browser form redirects back to
+/// the dashboard immediately, and the page controller polls the version until
+/// it reaches a terminal state.
 #[debug_handler]
 async fn render(
     WantsHtml(wants_html): WantsHtml,
@@ -90,12 +89,8 @@ async fn render(
     };
 
     if wants_html {
-        // The dashboard is server-rendered as a Shell-First page on reload. A
-        // short wait lets a quick render finish before that reload, so the
-        // artist sees its files immediately. If it times out, the page still
-        // shows the in-progress version and the worker keeps running.
-        let wait_ms = render::RenderSettings::from_context(&ctx)?.wait_for_terminal_ms;
-        let _ = render::wait_for_terminal(&ctx, version.id, Duration::from_millis(wait_ms)).await?;
+        // Return before the worker makes any adapter call. The dashboard shows
+        // the queued version and follows progress through the version JSON.
         return format::redirect(&format!(
             "/projects/{}#version-{}",
             project.uid, version.uid
