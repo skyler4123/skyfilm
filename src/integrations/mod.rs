@@ -6,6 +6,7 @@
 
 mod comfyui;
 mod provider;
+mod runcomfy;
 mod settings;
 
 pub use provider::{
@@ -20,7 +21,10 @@ pub use settings::IntegrationSettings;
 /// adding its Fluent keys.
 #[must_use]
 pub fn all_providers() -> Vec<Box<dyn IntegrationProvider>> {
-    vec![Box::new(comfyui::ComfyUiProvider)]
+    vec![
+        Box::new(comfyui::ComfyUiProvider),
+        Box::new(runcomfy::RunComfyProvider),
+    ]
 }
 
 /// Find the provider registered under `key`.

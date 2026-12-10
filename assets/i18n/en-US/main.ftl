@@ -250,3 +250,5 @@ integrations-errors-generic = Check the form and try again.
 
 integrations-provider-comfyui-name = ComfyUI Cloud
 integrations-provider-comfyui-description = Render shot versions on Comfy's managed ComfyUI service.
+integrations-provider-runcomfy-name = RunComfy
+integrations-provider-runcomfy-description = RunComfy's hosted ComfyUI APIs.

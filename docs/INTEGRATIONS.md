@@ -52,8 +52,8 @@ Saving only `enabled` leaves the key and health state intact.
   connection removes it.
 - Do not put a key in a URL. Endpoint validation rejects userinfo, query
   strings, and fragments.
-- `.env` is git-ignored. `COMFYUI` is a developer convenience for the manual
-  live check; the app never reads it at runtime.
+- `.env` is git-ignored. `COMFYUI` and `RUNCOMFY` are developer conveniences
+  for the manual live checks; the app never reads them at runtime.
 - CI never calls the real provider. Mocked tests cover the connection path.
 - This local stage validates the endpoint scheme but does not run Loco's
   outbound address guard. The interface is one operator's machine, so private
@@ -118,6 +118,23 @@ prepaid credit balance without a Cloud subscription. The Router render adapter
 uses that key against the Router base URL; the integration endpoint remains the
 Cloud endpoint.
 
+## RunComfy
+
+- Base URL: `https://api.runcomfy.net`
+- Auth: `Authorization: Bearer <api_key>`
+- Health check: `GET /prod/v2/balance`
+- A successful check returns `200`. A zero balance is a normal response, not
+  an error; the balance value itself is never stored or shown.
+- `401` → `invalid_key`
+- `403` → `forbidden`
+- Timeout → `timeout`
+- Connection failure → `unreachable`
+- Other non-success → `http_error` / `provider_error`
+
+The provider does not copy response bodies into the stored health message.
+RunComfy has no render adapter yet; this provider only adds the connection
+to the integrations page.
+
 ## Routes
 
 | Route | Response |
@@ -163,6 +180,7 @@ the persisted health state.
   ```sh
   set -a; . ./.env; set +a
   cargo test --test mod comfyui_live -- --ignored
+  cargo test --test mod runcomfy_live -- --ignored
   ```
 
   Never add a live check to the default test path.
