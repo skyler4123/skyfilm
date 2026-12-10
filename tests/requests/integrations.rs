@@ -30,6 +30,23 @@ async fn comfyui_mock(status: u16, api_key: &str) -> MockServer {
     server
 }
 
+async fn runcomfy_mock(status: u16, api_key: &str) -> MockServer {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/prod/v2/balance"))
+        .and(header("Authorization", format!("Bearer {api_key}")))
+        .respond_with(
+            ResponseTemplate::new(status).set_body_json(serde_json::json!({
+                "balance_microdollars": 4830000,
+                "balance_usd": 4.83,
+                "currency": "USD"
+            })),
+        )
+        .mount(&server)
+        .await;
+    server
+}
+
 async fn save_connection(
     request: &axum_test::TestServer,
     endpoint_url: &str,
@@ -231,6 +248,117 @@ async fn comfyui_live_connection_check() {
     let provider = provider_for("comfyui").expect("comfyui provider");
     let connection = IntegrationConnection {
         endpoint_url: "https://cloud.comfy.org".to_string(),
+        credentials: HashMap::from([("api_key".to_string(), api_key)]),
+        config: HashMap::new(),
+    };
+
+    let report = provider
+        .test_connection(Duration::from_secs(10), &connection)
+        .await
+        .expect("live connection check");
+    assert_eq!(report.status, HealthStatus::Ok);
+}
+
+#[tokio::test]
+#[serial]
+async fn runcomfy_saves_tests_and_removes_a_connection() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let server = runcomfy_mock(200, API_KEY).await;
+
+        let res = request
+            .put("/integrations/runcomfy")
+            .json(&serde_json::json!({
+                "endpoint_url": server.uri(),
+                "credentials": { "api_key": API_KEY },
+                "enabled": true
+            }))
+            .await;
+        assert_eq!(res.status_code(), 200);
+        let text = res.text();
+        assert!(!text.contains(API_KEY));
+        let saved: IntegrationMutationResponse = serde_json::from_str(&text).expect("save JSON");
+        assert!(saved.integration.configured);
+        assert_eq!(
+            saved.integration.credentials[0].hint.as_deref(),
+            Some("1234"),
+            "only the last four characters are exposed"
+        );
+        assert!(saved.integration.last_health_status.is_none());
+
+        let res = request
+            .post("/integrations/runcomfy/test")
+            .json(&serde_json::json!({}))
+            .await;
+        assert_eq!(res.status_code(), 200);
+        let text = res.text();
+        let tested: IntegrationHealthResponse = serde_json::from_str(&text).expect("test JSON");
+        assert_eq!(tested.message, "integrations-toast-test-ok");
+        assert_eq!(tested.integration.last_health_status.as_deref(), Some("ok"));
+        assert_eq!(
+            tested.integration.last_health_message.as_deref(),
+            Some("ok")
+        );
+        assert!(tested.integration.last_health_checked_at.is_some());
+        assert!(!text.contains(API_KEY));
+
+        // A rejected key maps to invalid_key.
+        let rejected = runcomfy_mock(401, API_KEY).await;
+        let res = request
+            .put("/integrations/runcomfy")
+            .json(&serde_json::json!({
+                "endpoint_url": rejected.uri(),
+                "credentials": { "api_key": API_KEY },
+                "enabled": true
+            }))
+            .await;
+        assert_eq!(res.status_code(), 200);
+
+        let res = request
+            .post("/integrations/runcomfy/test")
+            .json(&serde_json::json!({}))
+            .await;
+        assert_eq!(res.status_code(), 200);
+        let tested: IntegrationHealthResponse =
+            serde_json::from_str(&res.text()).expect("test JSON");
+        assert_eq!(
+            tested.integration.last_health_status.as_deref(),
+            Some("error")
+        );
+        assert_eq!(
+            tested.integration.last_health_message.as_deref(),
+            Some("invalid_key")
+        );
+
+        let res = request.delete("/integrations/runcomfy").await;
+        assert_eq!(res.status_code(), 200);
+        let removed: MessageResponse = serde_json::from_str(&res.text()).expect("remove JSON");
+        assert_eq!(removed.message, "integrations-toast-removed");
+
+        let res = request.get("/integrations.json").await;
+        assert_eq!(res.status_code(), 200);
+        let body: IntegrationsResponse = serde_json::from_str(&res.text()).expect("list JSON");
+        assert!(body
+            .providers
+            .iter()
+            .find(|provider| provider.key == "runcomfy")
+            .expect("runcomfy provider")
+            .integration
+            .is_none());
+    })
+    .await;
+}
+
+/// Manual live check. CI never runs this; mocked tests cover the same path.
+///
+/// Run with the developer key loaded:
+/// `RUNCOMFY=... cargo test --test mod runcomfy_live -- --ignored`
+#[tokio::test]
+#[ignore = "requires RUNCOMFY and network access"]
+async fn runcomfy_live_connection_check() {
+    let api_key = std::env::var("RUNCOMFY").expect("RUNCOMFY must be set for the live check");
+    let provider = provider_for("runcomfy").expect("runcomfy provider");
+    let connection = IntegrationConnection {
+        endpoint_url: "https://api.runcomfy.net".to_string(),
         credentials: HashMap::from([("api_key".to_string(), api_key)]),
         config: HashMap::new(),
     };
