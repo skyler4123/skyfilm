@@ -206,6 +206,8 @@ integrations-health-timeout = The provider did not respond in time.
 integrations-health-unreachable = Could not reach the provider.
 integrations-health-provider_error = The provider returned a server error.
 integrations-health-http_error = The provider returned an unexpected response.
+integrations-health-missing_deployment_id = Add a deployment ID before testing.
+integrations-health-deployment_not_found = That deployment was not found in this account.
 integrations-health-error = Connection failed.
 
 integrations-field-endpoint = Base URL
@@ -213,6 +215,9 @@ integrations-field-endpoint-help = The provider API base URL. Leave the default 
 integrations-field-api-key = API key
 integrations-field-api-key-placeholder = Paste your API key
 integrations-field-api-key-help = Stored locally. The full key is never shown again.
+integrations-field-deployment-id = Deployment ID
+integrations-field-deployment-id-placeholder = Paste the deployment ID from RunComfy
+integrations-field-deployment-id-help = The serverless deployment this connection renders to. Found on the deployment page in RunComfy.
 integrations-key-saved = Key saved
 integrations-key-ending-in = Key ending in
 integrations-enabled = Enabled
@@ -241,6 +246,8 @@ integrations-toast-remove-error = Could not remove the integration.
 
 integrations-errors-api_key-required = API key is required.
 integrations-errors-api_key-too_long = API key is too long.
+integrations-errors-deployment_id-required = Deployment ID is required.
+integrations-errors-deployment_id-too_long = Deployment ID is too long.
 integrations-errors-endpoint_url-invalid = Enter a valid http or https URL.
 integrations-errors-endpoint_url-required = Base URL is required.
 integrations-errors-endpoint_url-too_long = Base URL is too long.
