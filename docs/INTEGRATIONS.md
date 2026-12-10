@@ -52,8 +52,9 @@ Saving only `enabled` leaves the key and health state intact.
   connection removes it.
 - Do not put a key in a URL. Endpoint validation rejects userinfo, query
   strings, and fragments.
-- `.env` is git-ignored. `COMFYUI` and `RUNCOMFY` are developer conveniences
-  for the manual live checks; the app never reads them at runtime.
+- `.env` is git-ignored. `COMFYUI`, `RUNCOMFY`, and `RUNCOMFY_DEPLOYMENT_ID`
+  are developer conveniences for the manual live checks; the app never reads
+  them at runtime.
 - CI never calls the real provider. Mocked tests cover the connection path.
 - This local stage validates the endpoint scheme but does not run Loco's
   outbound address guard. The interface is one operator's machine, so private
@@ -122,11 +123,18 @@ Cloud endpoint.
 
 - Base URL: `https://api.runcomfy.net`
 - Auth: `Authorization: Bearer <api_key>`
-- Health check: `GET /prod/v2/balance`
-- A successful check returns `200`. A zero balance is a normal response, not
-  an error; the balance value itself is never stored or shown.
+- Connection fields: the API key (secret) and a **deployment ID** (non-secret
+  config, required) identifying the serverless deployment in the account.
+- Health check, in order:
+  1. `GET /prod/v2/balance` — proves the key. A zero balance is a normal
+     response, not an error; the balance value itself is never stored or shown.
+  2. `GET /prod/v2/deployments/{deployment_id}` — proves the deployment
+     exists and is accessible with the key. Its status (`standby`) and
+     enabled state do not gate health.
 - `401` → `invalid_key`
 - `403` → `forbidden`
+- `404` on the deployment → `deployment_not_found`
+- Missing deployment ID → `missing_deployment_id`
 - Timeout → `timeout`
 - Connection failure → `unreachable`
 - Other non-success → `http_error` / `provider_error`

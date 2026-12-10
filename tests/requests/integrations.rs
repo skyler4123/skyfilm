@@ -30,7 +30,9 @@ async fn comfyui_mock(status: u16, api_key: &str) -> MockServer {
     server
 }
 
-async fn runcomfy_mock(status: u16, api_key: &str) -> MockServer {
+const DEPLOYMENT_ID: &str = "test-deployment-id";
+
+async fn runcomfy_mock(status: u16, api_key: &str, deployment_status: u16) -> MockServer {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/prod/v2/balance"))
@@ -40,6 +42,18 @@ async fn runcomfy_mock(status: u16, api_key: &str) -> MockServer {
                 "balance_microdollars": 4830000,
                 "balance_usd": 4.83,
                 "currency": "USD"
+            })),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(format!("/prod/v2/deployments/{DEPLOYMENT_ID}")))
+        .and(header("Authorization", format!("Bearer {api_key}")))
+        .respond_with(
+            ResponseTemplate::new(deployment_status).set_body_json(serde_json::json!({
+                "id": DEPLOYMENT_ID,
+                "status": "standby",
+                "is_enabled": true
             })),
         )
         .mount(&server)
@@ -263,13 +277,29 @@ async fn comfyui_live_connection_check() {
 #[serial]
 async fn runcomfy_saves_tests_and_removes_a_connection() {
     request::<App, _, _>(|request, _ctx| async move {
-        let server = runcomfy_mock(200, API_KEY).await;
+        // The deployment ID is a required non-secret config field.
+        let res = request
+            .put("/integrations/runcomfy")
+            .json(&serde_json::json!({
+                "credentials": { "api_key": API_KEY },
+                "enabled": true
+            }))
+            .await;
+        assert_eq!(res.status_code(), 422);
+        let errors: ValidationErrors = serde_json::from_str(&res.text()).expect("error JSON");
+        assert!(errors
+            .errors
+            .iter()
+            .any(|error| error.field == "deployment_id" && error.code == "required"));
+
+        let server = runcomfy_mock(200, API_KEY, 200).await;
 
         let res = request
             .put("/integrations/runcomfy")
             .json(&serde_json::json!({
                 "endpoint_url": server.uri(),
                 "credentials": { "api_key": API_KEY },
+                "config": { "deployment_id": DEPLOYMENT_ID },
                 "enabled": true
             }))
             .await;
@@ -282,6 +312,11 @@ async fn runcomfy_saves_tests_and_removes_a_connection() {
             saved.integration.credentials[0].hint.as_deref(),
             Some("1234"),
             "only the last four characters are exposed"
+        );
+        assert_eq!(
+            saved.integration.credentials[1].value.as_deref(),
+            Some(DEPLOYMENT_ID),
+            "non-secret config values round-trip to the form"
         );
         assert!(saved.integration.last_health_status.is_none());
 
@@ -302,12 +337,13 @@ async fn runcomfy_saves_tests_and_removes_a_connection() {
         assert!(!text.contains(API_KEY));
 
         // A rejected key maps to invalid_key.
-        let rejected = runcomfy_mock(401, API_KEY).await;
+        let rejected = runcomfy_mock(401, API_KEY, 200).await;
         let res = request
             .put("/integrations/runcomfy")
             .json(&serde_json::json!({
                 "endpoint_url": rejected.uri(),
                 "credentials": { "api_key": API_KEY },
+                "config": { "deployment_id": DEPLOYMENT_ID },
                 "enabled": true
             }))
             .await;
@@ -327,6 +363,35 @@ async fn runcomfy_saves_tests_and_removes_a_connection() {
         assert_eq!(
             tested.integration.last_health_message.as_deref(),
             Some("invalid_key")
+        );
+
+        // A missing deployment maps to deployment_not_found.
+        let missing = runcomfy_mock(200, API_KEY, 404).await;
+        let res = request
+            .put("/integrations/runcomfy")
+            .json(&serde_json::json!({
+                "endpoint_url": missing.uri(),
+                "credentials": { "api_key": API_KEY },
+                "config": { "deployment_id": DEPLOYMENT_ID },
+                "enabled": true
+            }))
+            .await;
+        assert_eq!(res.status_code(), 200);
+
+        let res = request
+            .post("/integrations/runcomfy/test")
+            .json(&serde_json::json!({}))
+            .await;
+        assert_eq!(res.status_code(), 200);
+        let tested: IntegrationHealthResponse =
+            serde_json::from_str(&res.text()).expect("test JSON");
+        assert_eq!(
+            tested.integration.last_health_status.as_deref(),
+            Some("error")
+        );
+        assert_eq!(
+            tested.integration.last_health_message.as_deref(),
+            Some("deployment_not_found")
         );
 
         let res = request.delete("/integrations/runcomfy").await;
@@ -350,17 +415,19 @@ async fn runcomfy_saves_tests_and_removes_a_connection() {
 
 /// Manual live check. CI never runs this; mocked tests cover the same path.
 ///
-/// Run with the developer key loaded:
-/// `RUNCOMFY=... cargo test --test mod runcomfy_live -- --ignored`
+/// Run with the developer key and deployment ID loaded:
+/// `RUNCOMFY=... RUNCOMFY_DEPLOYMENT_ID=... cargo test --test mod runcomfy_live -- --ignored`
 #[tokio::test]
-#[ignore = "requires RUNCOMFY and network access"]
+#[ignore = "requires RUNCOMFY, RUNCOMFY_DEPLOYMENT_ID and network access"]
 async fn runcomfy_live_connection_check() {
     let api_key = std::env::var("RUNCOMFY").expect("RUNCOMFY must be set for the live check");
+    let deployment_id = std::env::var("RUNCOMFY_DEPLOYMENT_ID")
+        .expect("RUNCOMFY_DEPLOYMENT_ID must be set for the live check");
     let provider = provider_for("runcomfy").expect("runcomfy provider");
     let connection = IntegrationConnection {
         endpoint_url: "https://api.runcomfy.net".to_string(),
         credentials: HashMap::from([("api_key".to_string(), api_key)]),
-        config: HashMap::new(),
+        config: HashMap::from([("deployment_id".to_string(), deployment_id)]),
     };
 
     let report = provider
